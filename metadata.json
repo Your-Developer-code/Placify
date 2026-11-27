@@ -1,0 +1,8 @@
+{
+  "name": "Placify",
+  "description": "Commercial-grade university placement management platform with contracts-first architecture, Cloud SQL PostgreSQL persistence, WCAG AA Swiss SaaS design system, and workflow automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

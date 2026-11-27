@@ -1,0 +1,1902 @@
+{
+ "meta": {
+  "purpose": "Ground-truth seed facts for Placify (KLE Technological University, Hubballi)",
+  "verified_on": "2026-11-21",
+  "source_keys": {
+   "official_about_placements_page": "https://www.kletech.ac.in/placements/about-placements",
+   "official_brochure_pdf_undated": "KLE Tech placement brochure PDF (undated)",
+   "linkedin_screenshot_user_supplied_2026-11-21": "7 LinkedIn post screenshots supplied by the user on 2026-11-21 (posts by Deputy Placement Officer, reshared by Placement Officer)",
+   "linkedin_search_snippet": "LinkedIn search-result snippet text; lower confidence"
+  },
+  "rule": "count_to_seed is the ONLY count to seed. null means unpublished. Never fill nulls from outside knowledge."
+ },
+ "institution": {
+  "name": "KLE Technological University, Hubballi",
+  "former_name": "B.V. Bhoomaraddi College of Engineering & Technology",
+  "established": 1947,
+  "address": "Vidyanagar, Hubballi-580031, Karnataka",
+  "website": "www.kletech.ac.in",
+  "officers": [
+   {
+    "role": "Placement Officer (BE/M.Tech)",
+    "name": "Chandrashekhar Kerure"
+   },
+   {
+    "role": "Deputy Placement Officer",
+    "name": "Anusha Kodolli"
+   },
+   {
+    "role": "Placement (BBA/B.Com/MBA)",
+    "name": "Prof. R. C. Patil"
+   },
+   {
+    "role": "Placement (BCA/MCA)",
+    "name": "Dr. Tejas Rayangoudar"
+   }
+  ],
+  "branches_be": [
+   "CSE",
+   "CSE (AI)",
+   "ECE",
+   "Electronics (VLSI Design & Technology)",
+   "EEE",
+   "Mechanical",
+   "Automation & Robotics",
+   "Civil",
+   "Biotechnology",
+   "Architecture"
+  ],
+  "training": {
+   "VIKAS": "64 hours over 4 semesters",
+   "project_ladder": "Mini (5th), Minor (6th), Senior Design (7th), Capstone (8th)"
+  }
+ },
+ "nirf_ug4_academic_year": [
+  {
+   "ay": "2021-22",
+   "placed": 974,
+   "median_lpa": 6.91
+  },
+  {
+   "ay": "2022-23",
+   "placed": 890,
+   "graduated": 1249,
+   "median_lpa": 7
+  },
+  {
+   "ay": "2023-24",
+   "placed": 712,
+   "graduated": 1169,
+   "median_lpa": 7
+  }
+ ],
+ "drives": [
+  {
+   "id": "2019-amazon-sdc",
+   "batch": 2019,
+   "company": "Amazon SDC",
+   "type": "full_time",
+   "count_to_seed": 1,
+   "count_official_page": 1,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 29,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2019-robert-bosch",
+   "batch": 2019,
+   "company": "Robert Bosch",
+   "type": "full_time",
+   "count_to_seed": 142,
+   "count_official_page": 142,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2019-sap-labs",
+   "batch": 2019,
+   "company": "SAP Labs",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 17,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2020-amazon-sdc",
+   "batch": 2020,
+   "company": "Amazon SDC",
+   "type": "full_time",
+   "count_to_seed": 1,
+   "count_official_page": 1,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 30,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2020-amazon-aws",
+   "batch": 2020,
+   "company": "Amazon AWS",
+   "type": "full_time",
+   "count_to_seed": 7,
+   "count_official_page": 7,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 19,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2020-accenture",
+   "batch": 2020,
+   "company": "Accenture",
+   "type": "full_time",
+   "count_to_seed": 323,
+   "count_official_page": 323,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-google",
+   "batch": 2021,
+   "company": "Google",
+   "type": "full_time",
+   "count_to_seed": 1,
+   "count_official_page": 1,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-amazon-aws",
+   "batch": 2021,
+   "company": "Amazon AWS",
+   "type": "full_time",
+   "count_to_seed": 10,
+   "count_official_page": 10,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 19,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE",
+    "ECE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-deloitte",
+   "batch": 2021,
+   "company": "Deloitte",
+   "type": "full_time",
+   "count_to_seed": 60,
+   "count_official_page": 60,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 7.6,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-mercedes-benz-r-d-india",
+   "batch": 2021,
+   "company": "Mercedes-Benz R&D India",
+   "type": "full_time",
+   "count_to_seed": 17,
+   "count_official_page": 17,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE",
+    "ECE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-amagi",
+   "batch": 2021,
+   "company": "Amagi",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 15,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE",
+    "ECE"
+   ],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2021-pwc-ac",
+   "batch": 2021,
+   "company": "PwC AC",
+   "type": "full_time",
+   "count_to_seed": 19,
+   "count_official_page": 19,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-twilio",
+   "batch": 2022,
+   "company": "Twilio",
+   "type": "full_time",
+   "count_to_seed": 2,
+   "count_official_page": 2,
+   "count_brochure": 2,
+   "count_linkedin": null,
+   "package_lpa": 43,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-amazon-aws",
+   "batch": 2022,
+   "company": "Amazon AWS",
+   "type": "full_time",
+   "count_to_seed": 40,
+   "count_official_page": 40,
+   "count_brochure": 40,
+   "count_linkedin": null,
+   "package_lpa": 21.5,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE",
+    "ECE"
+   ],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-mercedes-benz-r-d-india",
+   "batch": 2022,
+   "company": "Mercedes-Benz R&D India",
+   "type": "full_time",
+   "count_to_seed": 40,
+   "count_official_page": 40,
+   "count_brochure": 40,
+   "count_linkedin": null,
+   "package_lpa": 10,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE",
+    "ECE"
+   ],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-deloitte",
+   "batch": 2022,
+   "company": "Deloitte",
+   "type": "full_time",
+   "count_to_seed": 66,
+   "count_official_page": 66,
+   "count_brochure": 66,
+   "count_linkedin": null,
+   "package_lpa": 7.6,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-robert-bosch",
+   "batch": 2022,
+   "company": "Robert Bosch",
+   "type": "full_time",
+   "count_to_seed": 58,
+   "count_official_page": 58,
+   "count_brochure": 58,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-cognizant",
+   "batch": 2022,
+   "company": "Cognizant",
+   "type": "full_time",
+   "count_to_seed": 272,
+   "count_official_page": 272,
+   "count_brochure": 272,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-accenture",
+   "batch": 2022,
+   "company": "Accenture",
+   "type": "full_time",
+   "count_to_seed": 115,
+   "count_official_page": 115,
+   "count_brochure": 115,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-capgemini",
+   "batch": 2022,
+   "company": "Capgemini",
+   "type": "full_time",
+   "count_to_seed": 91,
+   "count_official_page": 91,
+   "count_brochure": 91,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2022-ltts",
+   "batch": 2022,
+   "company": "LTTS",
+   "type": "full_time",
+   "count_to_seed": 170,
+   "count_official_page": 170,
+   "count_brochure": 170,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "Embedded/Software division (92)",
+    "Mechanical division (78)"
+   ],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-bosch-global-software",
+   "batch": 2023,
+   "company": "Bosch Global Software",
+   "type": "full_time",
+   "count_to_seed": 249,
+   "count_official_page": 249,
+   "count_brochure": 261,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 249 vs brochure 261; seeding page value"
+  },
+  {
+   "id": "2023-amazon-aws",
+   "batch": 2023,
+   "company": "Amazon AWS",
+   "type": "full_time",
+   "count_to_seed": 21,
+   "count_official_page": 21,
+   "count_brochure": 21,
+   "count_linkedin": null,
+   "package_lpa": 21.83,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-amagi",
+   "batch": 2023,
+   "company": "Amagi",
+   "type": "full_time",
+   "count_to_seed": 2,
+   "count_official_page": 2,
+   "count_brochure": 2,
+   "count_linkedin": null,
+   "package_lpa": 33,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-mercedes-benz-r-d-india",
+   "batch": 2023,
+   "company": "Mercedes-Benz R&D India",
+   "type": "full_time",
+   "count_to_seed": 37,
+   "count_official_page": 37,
+   "count_brochure": 37,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-deloitte",
+   "batch": 2023,
+   "company": "Deloitte",
+   "type": "full_time",
+   "count_to_seed": 45,
+   "count_official_page": 45,
+   "count_brochure": 45,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-cognizant",
+   "batch": 2023,
+   "company": "Cognizant",
+   "type": "full_time",
+   "count_to_seed": 125,
+   "count_official_page": 125,
+   "count_brochure": 125,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-siemens-healthineers",
+   "batch": 2023,
+   "company": "Siemens Healthineers",
+   "type": "full_time",
+   "count_to_seed": 26,
+   "count_official_page": 26,
+   "count_brochure": 26,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-alstom",
+   "batch": 2023,
+   "company": "Alstom",
+   "type": "full_time",
+   "count_to_seed": 20,
+   "count_official_page": 20,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-continental",
+   "batch": 2023,
+   "company": "Continental",
+   "type": "full_time",
+   "count_to_seed": 25,
+   "count_official_page": 25,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-jsw",
+   "batch": 2023,
+   "company": "JSW",
+   "type": "full_time",
+   "count_to_seed": 23,
+   "count_official_page": 23,
+   "count_brochure": 23,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-western-digital",
+   "batch": 2023,
+   "company": "Western Digital",
+   "type": "full_time",
+   "count_to_seed": 8,
+   "count_official_page": 8,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 19.15,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-samsung-semiconductor-india-research",
+   "batch": 2023,
+   "company": "Samsung Semiconductor India Research",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": 3,
+   "count_linkedin": null,
+   "package_lpa": 21,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-dassault-systemes",
+   "batch": 2023,
+   "company": "Dassault Systemes",
+   "type": "full_time",
+   "count_to_seed": 15,
+   "count_official_page": null,
+   "count_brochure": 15,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2023-daimler-trucks-dtici",
+   "batch": 2023,
+   "company": "Daimler Trucks (DTICI)",
+   "type": "full_time",
+   "count_to_seed": 10,
+   "count_official_page": null,
+   "count_brochure": 10,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-amazon-sde",
+   "batch": 2024,
+   "company": "Amazon SDE",
+   "type": "full_time",
+   "count_to_seed": 1,
+   "count_official_page": 1,
+   "count_brochure": 1,
+   "count_linkedin": null,
+   "package_lpa": 46.38,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-texas-instruments",
+   "batch": 2024,
+   "company": "Texas Instruments",
+   "type": "full_time",
+   "count_to_seed": 9,
+   "count_official_page": 9,
+   "count_brochure": 12,
+   "count_linkedin": null,
+   "package_lpa": 28,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 9 vs brochure 12; seeding page value"
+  },
+  {
+   "id": "2024-amazon-web-services",
+   "batch": 2024,
+   "company": "Amazon Web Services",
+   "type": "full_time",
+   "count_to_seed": 13,
+   "count_official_page": 13,
+   "count_brochure": 13,
+   "count_linkedin": null,
+   "package_lpa": 26,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-mercedes-benz-r-d-india",
+   "batch": 2024,
+   "company": "Mercedes-Benz R&D India",
+   "type": "full_time",
+   "count_to_seed": 46,
+   "count_official_page": 46,
+   "count_brochure": 46,
+   "count_linkedin": null,
+   "package_lpa": 10,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-samsung-semiconductor-india-research",
+   "batch": 2024,
+   "company": "Samsung Semiconductor India Research",
+   "type": "full_time",
+   "count_to_seed": 2,
+   "count_official_page": 2,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 21,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-juniper-networks",
+   "batch": 2024,
+   "company": "Juniper Networks",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": 11,
+   "count_brochure": 11,
+   "count_linkedin": null,
+   "package_lpa": 14,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-applied-materials",
+   "batch": 2024,
+   "company": "Applied Materials",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": 11,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 13.75,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-deloitte",
+   "batch": 2024,
+   "company": "Deloitte",
+   "type": "full_time",
+   "count_to_seed": 56,
+   "count_official_page": 56,
+   "count_brochure": 56,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-tcs",
+   "batch": 2024,
+   "company": "TCS",
+   "type": "full_time",
+   "count_to_seed": 62,
+   "count_official_page": 62,
+   "count_brochure": 62,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-bosch-bgsw",
+   "batch": 2024,
+   "company": "Bosch (BGSW)",
+   "type": "full_time",
+   "count_to_seed": 30,
+   "count_official_page": 30,
+   "count_brochure": 30,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-visteon",
+   "batch": 2024,
+   "company": "Visteon",
+   "type": "full_time",
+   "count_to_seed": 30,
+   "count_official_page": 30,
+   "count_brochure": 30,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-tata-elxsi",
+   "batch": 2024,
+   "company": "Tata Elxsi",
+   "type": "full_time",
+   "count_to_seed": 48,
+   "count_official_page": 48,
+   "count_brochure": 48,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-dassault-systemes",
+   "batch": 2024,
+   "company": "Dassault Systemes",
+   "type": "full_time",
+   "count_to_seed": 18,
+   "count_official_page": 18,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2024-accenture",
+   "batch": 2024,
+   "company": "Accenture",
+   "type": "full_time",
+   "count_to_seed": 30,
+   "count_official_page": null,
+   "count_brochure": 30,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-texas-instruments",
+   "batch": 2025,
+   "company": "Texas Instruments",
+   "type": "full_time",
+   "count_to_seed": 13,
+   "count_official_page": 13,
+   "count_brochure": 14,
+   "count_linkedin": null,
+   "package_lpa": 28,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 13 vs brochure 14; seeding page value"
+  },
+  {
+   "id": "2025-amazon-web-services",
+   "batch": 2025,
+   "company": "Amazon Web Services",
+   "type": "full_time",
+   "count_to_seed": 32,
+   "count_official_page": 32,
+   "count_brochure": 32,
+   "count_linkedin": null,
+   "package_lpa": 26.35,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-amagi",
+   "batch": 2025,
+   "company": "Amagi",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 18.17,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-applied-materials",
+   "batch": 2025,
+   "company": "Applied Materials",
+   "type": "full_time",
+   "count_to_seed": 4,
+   "count_official_page": 4,
+   "count_brochure": 5,
+   "count_linkedin": null,
+   "package_lpa": 16.29,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 4 vs brochure 5; seeding page value"
+  },
+  {
+   "id": "2025-juniper-networks",
+   "batch": 2025,
+   "company": "Juniper Networks",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": 11,
+   "count_brochure": 11,
+   "count_linkedin": null,
+   "package_lpa": 14,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-informatica",
+   "batch": 2025,
+   "company": "Informatica",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 11.92,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-abb",
+   "batch": 2025,
+   "company": "ABB",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": 3,
+   "count_brochure": null,
+   "count_linkedin": null,
+   "package_lpa": 10.8,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-toshiba",
+   "batch": 2025,
+   "company": "Toshiba",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": 11,
+   "count_brochure": 14,
+   "count_linkedin": null,
+   "package_lpa": 10.5,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 11 vs brochure 14; seeding page value"
+  },
+  {
+   "id": "2025-visteon",
+   "batch": 2025,
+   "company": "Visteon",
+   "type": "full_time",
+   "count_to_seed": 19,
+   "count_official_page": 19,
+   "count_brochure": 19,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-accenture",
+   "batch": 2025,
+   "company": "Accenture",
+   "type": "full_time",
+   "count_to_seed": 118,
+   "count_official_page": 118,
+   "count_brochure": 118,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-infosys",
+   "batch": 2025,
+   "company": "Infosys",
+   "type": "full_time",
+   "count_to_seed": 112,
+   "count_official_page": 112,
+   "count_brochure": 132,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 112 vs brochure 132; seeding page value"
+  },
+  {
+   "id": "2025-cognizant",
+   "batch": 2025,
+   "company": "Cognizant",
+   "type": "full_time",
+   "count_to_seed": 46,
+   "count_official_page": 46,
+   "count_brochure": 48,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_about_placements_page",
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": "count conflict: page 46 vs brochure 48; seeding page value"
+  },
+  {
+   "id": "2025-toyota-kirloskar-motors",
+   "batch": 2025,
+   "company": "Toyota Kirloskar Motors",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": null,
+   "count_brochure": 11,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2025-sophrosyne-semiconductors",
+   "batch": 2025,
+   "company": "Sophrosyne Semiconductors",
+   "type": "full_time",
+   "count_to_seed": 17,
+   "count_official_page": null,
+   "count_brochure": 17,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-ltm-ltimindtree",
+   "batch": 2026,
+   "company": "LTM (LTIMindtree)",
+   "type": "full_time",
+   "count_to_seed": 139,
+   "count_official_page": null,
+   "count_brochure": 139,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-accenture",
+   "batch": 2026,
+   "company": "Accenture",
+   "type": "full_time",
+   "count_to_seed": 46,
+   "count_official_page": null,
+   "count_brochure": 46,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-capgemini",
+   "batch": 2026,
+   "company": "Capgemini",
+   "type": "full_time",
+   "count_to_seed": 37,
+   "count_official_page": null,
+   "count_brochure": 37,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-deloitte",
+   "batch": 2026,
+   "company": "Deloitte",
+   "type": "full_time",
+   "count_to_seed": 39,
+   "count_official_page": null,
+   "count_brochure": 39,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-kpmg-global-services",
+   "batch": 2026,
+   "company": "KPMG Global Services",
+   "type": "full_time",
+   "count_to_seed": 24,
+   "count_official_page": null,
+   "count_brochure": 24,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-toshiba-tisp",
+   "batch": 2026,
+   "company": "Toshiba (TISP)",
+   "type": "full_time",
+   "count_to_seed": 11,
+   "count_official_page": null,
+   "count_brochure": 11,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-bosch-ltd",
+   "batch": 2026,
+   "company": "Bosch Ltd",
+   "type": "full_time",
+   "count_to_seed": 14,
+   "count_official_page": null,
+   "count_brochure": 14,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-sony-sisc",
+   "batch": 2026,
+   "company": "Sony (SISC)",
+   "type": "full_time",
+   "count_to_seed": 5,
+   "count_official_page": null,
+   "count_brochure": 5,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-applied-materials",
+   "batch": 2026,
+   "company": "Applied Materials",
+   "type": "full_time",
+   "count_to_seed": 4,
+   "count_official_page": null,
+   "count_brochure": 4,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-infosys",
+   "batch": 2026,
+   "company": "Infosys",
+   "type": "full_time",
+   "count_to_seed": 351,
+   "count_official_page": null,
+   "count_brochure": 351,
+   "count_linkedin": 351,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated",
+    "linkedin_search_snippet"
+   ],
+   "status": "confirmed_two_sources",
+   "linkedin_posted_relative": null,
+   "notes": null
+  },
+  {
+   "id": "2026-texas-instruments",
+   "batch": 2026,
+   "company": "Texas Instruments",
+   "type": "full_time",
+   "count_to_seed": 16,
+   "count_official_page": null,
+   "count_brochure": 16,
+   "count_linkedin": null,
+   "package_lpa": 30,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": "brochure: waiting for PPO; CTC offer 30 LPA"
+  },
+  {
+   "id": "2026-hp-juniper-networking",
+   "batch": 2026,
+   "company": "HP Juniper Networking",
+   "type": "full_time",
+   "count_to_seed": 10,
+   "count_official_page": null,
+   "count_brochure": 10,
+   "count_linkedin": null,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "official_brochure_pdf_undated"
+   ],
+   "status": "snapshot_possibly_stale",
+   "linkedin_posted_relative": null,
+   "notes": "brochure: waiting for PPO"
+  },
+  {
+   "id": "2026-toyota-kirloskar-motor",
+   "batch": 2026,
+   "company": "Toyota Kirloskar Motor",
+   "type": "full_time",
+   "count_to_seed": 8,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 8,
+   "package_lpa": null,
+   "roles": [],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "linkedin_search_snippet"
+   ],
+   "status": "search_snippet_only",
+   "linkedin_posted_relative": null,
+   "notes": "Kerure post text: 8 students from 2026 batch"
+  },
+  {
+   "id": "2027-infosys",
+   "batch": 2027,
+   "company": "Infosys",
+   "type": "full_time",
+   "count_to_seed": 23,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 23,
+   "package_lpa": 7,
+   "roles": [
+    {
+     "role": "Digital Engineer Specialist",
+     "package_lpa": 7,
+     "students": 23
+    }
+   ],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "4w",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+  },
+  {
+   "id": "2027-infosys-2",
+   "batch": 2027,
+   "company": "Infosys",
+   "type": "full_time",
+   "count_to_seed": 20,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 20,
+   "package_lpa": 11,
+   "roles": [
+    {
+     "role": "Specialist Programmer - L1",
+     "package_lpa": 11,
+     "students": 20
+    }
+   ],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "4w",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+  },
+  {
+   "id": "2027-infosys-3",
+   "batch": 2027,
+   "company": "Infosys",
+   "type": "full_time",
+   "count_to_seed": 143,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 143,
+   "package_lpa": 3.6,
+   "roles": [
+    {
+     "role": "System Engineer",
+     "package_lpa": 3.6,
+     "students": 143
+    }
+   ],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "4d",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+  },
+  {
+   "id": "2027-ittiam-think-video",
+   "batch": 2027,
+   "company": "ittiam (Think Video)",
+   "type": "full_time",
+   "count_to_seed": 1,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 1,
+   "package_lpa": 16,
+   "roles": [
+    {
+     "role": "SDE - Media Technology",
+     "package_lpa": 16,
+     "students": 1
+    }
+   ],
+   "stipend_inr_per_month": 62000,
+   "departments_published": [
+    "CSE"
+   ],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "1mo",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); stipend during internship"
+  },
+  {
+   "id": "2027-applied-materials",
+   "batch": 2027,
+   "company": "Applied Materials",
+   "type": "full_time",
+   "count_to_seed": 3,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 3,
+   "package_lpa": 17.66,
+   "roles": [
+    {
+     "role": "IT Solution Management",
+     "package_lpa": 17.66,
+     "students": 3
+    }
+   ],
+   "stipend_inr_per_month": 55000,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "2mo",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); stipend during internship"
+  },
+  {
+   "id": "2027-texas-instruments",
+   "batch": 2027,
+   "company": "Texas Instruments",
+   "type": "internship",
+   "count_to_seed": 15,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 15,
+   "package_lpa": null,
+   "roles": [
+    {
+     "role": "Layout Intern",
+     "package_lpa": null,
+     "students": 15
+    }
+   ],
+   "stipend_inr_per_month": 45000,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "2mo",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); INTERNSHIP selection only, no full-time package posted"
+  },
+  {
+   "id": "2027-toyota-industries-engine-india-tiei",
+   "batch": 2027,
+   "company": "Toyota Industries Engine India (TIEI)",
+   "type": "full_time",
+   "count_to_seed": 7,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 7,
+   "package_lpa": null,
+   "roles": [
+    {
+     "role": "GET",
+     "package_lpa": 7.62,
+     "students": null
+    },
+    {
+     "role": "GAT",
+     "package_lpa": 4.2,
+     "students": null
+    }
+   ],
+   "stipend_inr_per_month": null,
+   "departments_published": [
+    "Mechanical Engineering"
+   ],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "3mo",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); 7 students total, per-role split NOT published"
+  },
+  {
+   "id": "2027-lam-research",
+   "batch": 2027,
+   "company": "Lam Research",
+   "type": "full_time",
+   "count_to_seed": 4,
+   "count_official_page": null,
+   "count_brochure": null,
+   "count_linkedin": 4,
+   "package_lpa": null,
+   "roles": [
+    {
+     "role": "IT Engineer",
+     "package_lpa": 16.15,
+     "students": null
+    },
+    {
+     "role": "Data Platform Engineer",
+     "package_lpa": 14.55,
+     "students": null
+    },
+    {
+     "role": "Programmer Analyst",
+     "package_lpa": 14.55,
+     "students": null
+    }
+   ],
+   "stipend_inr_per_month": null,
+   "departments_published": [],
+   "sources": [
+    "linkedin_screenshot_user_supplied_2026-11-21"
+   ],
+   "status": "reported",
+   "linkedin_posted_relative": "3mo",
+   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); 4 students total, per-role split NOT published"
+  }
+ ],
+ "known_conflicts": [
+  "Infosys 2027: an earlier Kerure post says 14 students (HackwithInfy). Screenshots show 23 + 20 + 143 in separate role posts. The 14 may be a subset of the 43; it is NOT seeded.",
+  "Count conflicts between official page and brochure are listed in each drive's notes.",
+  "Brochure 2026 block is an undated 'on-going' snapshot."
+ ],
+ "not_published": [
+  "department-wise placement counts for most drives",
+  "packages for most services/core companies",
+  "per-role student splits for TIEI and Lam Research",
+  "per-drive CGPA cutoffs",
+  "any student-level data"
+ ]
+}

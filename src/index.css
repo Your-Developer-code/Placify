@@ -1,0 +1,1147 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@property --ang {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --k {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+:root {
+  /* Black, Blue & White Executive Spatial Palette (--h: 217 Royal Blue) */
+  --h: 217;
+  --bg: #f8faff;
+  --fg: #05070b;
+  --ink: var(--fg);
+  --mut: #3f4b5e;
+  --glass: rgba(255, 255, 255, 0.82);
+  --glass2: rgba(255, 255, 255, 0.96);
+  --card: var(--glass);
+  --card-solid: var(--glass2);
+  --line: rgba(9, 13, 22, 0.12);
+  --line-strong: rgba(29, 78, 216, 0.30);
+  --acc: #1d4ed8;
+  --acc-hover: #1e40af;
+  --acc2: #0284c7;
+  --btn-grad: linear-gradient(135deg, #1d4ed8, #0284c7);
+  --on: #ffffff;
+  --onacc: var(--on);
+  --ok: #047857;
+  --warn: #b45309;
+  --bad: #b91c1c;
+  --sh: 0 14px 36px rgba(5, 9, 20, 0.10);
+  --grid: rgba(29, 78, 216, 0.14);
+  --glow: rgba(37, 99, 235, 0.28);
+  color-scheme: light;
+
+  /* Mapped Semantic & Surface Tokens */
+  --background: var(--bg);
+  --surface: var(--card);
+  --surface-elevated: var(--card-solid);
+  --surface-muted: rgba(239, 244, 255, 0.88);
+  --foreground: var(--fg);
+  --muted-foreground: var(--mut);
+  --border: var(--line);
+  --border-strong: var(--line-strong);
+
+  --primary: var(--acc);
+  --primary-hover: var(--acc-hover);
+  --primary-foreground: var(--on);
+  --secondary: #090d16;
+  --secondary-foreground: #ffffff;
+  --accent-surface: rgba(37, 99, 235, 0.10);
+  --accent-foreground: #1e3a8a;
+
+  --success: var(--ok);
+  --success-surface: rgba(236, 253, 245, 0.92);
+  --success-border: rgba(110, 231, 183, 0.88);
+  --warning: var(--warn);
+  --warning-surface: rgba(255, 251, 235, 0.92);
+  --warning-border: rgba(252, 211, 77, 0.88);
+  --error: var(--bad);
+  --error-surface: rgba(254, 242, 242, 0.94);
+  --error-border: rgba(252, 165, 165, 0.90);
+  --info: #1d4ed8;
+  --info-surface: rgba(239, 246, 255, 0.94);
+  --info-border: rgba(147, 197, 253, 0.90);
+
+  --focus-ring: var(--acc);
+  --ring: var(--acc);
+
+  /* Shadow System */
+  --shadow-sm: 0 4px 14px rgba(5, 9, 20, 0.06);
+  --shadow-md: var(--sh);
+  --shadow-lg: 0 18px 42px -4px rgba(5, 9, 20, 0.14);
+  --shadow-xl: 0 24px 52px -8px rgba(5, 9, 20, 0.20);
+
+  /* Border Radius System */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.625rem;
+
+  /* Z-Index System */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-dropdown: 30;
+  --z-popover: 35;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-tooltip: 70;
+
+  /* Animation System */
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --ease-swiss: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #04060a;
+    --fg: #ffffff;
+    --ink: var(--fg);
+    --mut: #9eb0c9;
+    --glass: rgba(10, 15, 26, 0.72);
+    --glass2: rgba(7, 11, 20, 0.94);
+    --card: var(--glass);
+    --card-solid: var(--glass2);
+    --line: rgba(255, 255, 255, 0.15);
+    --line-strong: rgba(96, 165, 250, 0.35);
+    --acc: #60a5fa;
+    --acc-hover: #93c5fd;
+    --acc2: #38bdf8;
+    --btn-grad: linear-gradient(135deg, #2563eb, #0284c7);
+    --on: #04060a;
+    --onacc: var(--on);
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --sh: 0 16px 44px rgba(0, 0, 0, 0.65);
+    --grid: rgba(59, 130, 246, 0.24);
+    --glow: rgba(59, 130, 246, 0.45);
+    color-scheme: dark;
+
+    --background: var(--bg);
+    --surface: var(--card);
+    --surface-elevated: var(--card-solid);
+    --surface-muted: rgba(18, 26, 44, 0.78);
+    --foreground: var(--fg);
+    --muted-foreground: var(--mut);
+    --border: var(--line);
+    --border-strong: var(--line-strong);
+
+    --primary: var(--acc);
+    --primary-hover: var(--acc-hover);
+    --primary-foreground: var(--on);
+    --secondary: #ffffff;
+    --secondary-foreground: #05070b;
+    --accent-surface: rgba(59, 130, 246, 0.18);
+    --accent-foreground: #bfdbfe;
+
+    --success: var(--ok);
+    --success-surface: rgba(6, 78, 59, 0.45);
+    --success-border: rgba(52, 211, 153, 0.42);
+    --warning: var(--warn);
+    --warning-surface: rgba(120, 53, 15, 0.45);
+    --warning-border: rgba(251, 191, 36, 0.42);
+    --error: var(--bad);
+    --error-surface: rgba(127, 29, 29, 0.48);
+    --error-border: rgba(248, 113, 113, 0.44);
+    --info: #60a5fa;
+    --info-surface: rgba(30, 58, 138, 0.42);
+    --info-border: rgba(96, 165, 250, 0.44);
+
+    --focus-ring: var(--acc);
+    --ring: var(--acc);
+
+    --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.45);
+    --shadow-md: var(--sh);
+    --shadow-lg: 0 18px 44px -4px rgba(0, 0, 0, 0.72);
+    --shadow-xl: 0 24px 56px -8px rgba(0, 0, 0, 0.82);
+  }
+}
+
+:root[data-theme="dark"],
+:root.dark {
+  --bg: #04060a;
+  --fg: #ffffff;
+  --ink: var(--fg);
+  --mut: #9eb0c9;
+  --glass: rgba(10, 15, 26, 0.72);
+  --glass2: rgba(7, 11, 20, 0.94);
+  --card: var(--glass);
+  --card-solid: var(--glass2);
+  --line: rgba(255, 255, 255, 0.15);
+  --line-strong: rgba(96, 165, 250, 0.35);
+  --acc: #60a5fa;
+  --acc-hover: #93c5fd;
+  --acc2: #38bdf8;
+  --btn-grad: linear-gradient(135deg, #2563eb, #0284c7);
+  --on: #04060a;
+  --onacc: var(--on);
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --sh: 0 16px 44px rgba(0, 0, 0, 0.65);
+  --grid: rgba(59, 130, 246, 0.24);
+  --glow: rgba(59, 130, 246, 0.45);
+  color-scheme: dark;
+
+  --background: var(--bg);
+  --surface: var(--card);
+  --surface-elevated: var(--card-solid);
+  --surface-muted: rgba(18, 26, 44, 0.78);
+  --foreground: var(--fg);
+  --muted-foreground: var(--mut);
+  --border: var(--line);
+  --border-strong: var(--line-strong);
+
+  --primary: var(--acc);
+  --primary-hover: var(--acc-hover);
+  --primary-foreground: var(--on);
+  --secondary: #ffffff;
+  --secondary-foreground: #05070b;
+  --accent-surface: rgba(59, 130, 246, 0.18);
+  --accent-foreground: #bfdbfe;
+
+  --success: var(--ok);
+  --success-surface: rgba(6, 78, 59, 0.45);
+  --success-border: rgba(52, 211, 153, 0.42);
+  --warning: var(--warn);
+  --warning-surface: rgba(120, 53, 15, 0.45);
+  --warning-border: rgba(251, 191, 36, 0.42);
+  --error: var(--bad);
+  --error-surface: rgba(127, 29, 29, 0.48);
+  --error-border: rgba(248, 113, 113, 0.44);
+  --info: #60a5fa;
+  --info-surface: rgba(30, 58, 138, 0.42);
+  --info-border: rgba(96, 165, 250, 0.44);
+
+  --focus-ring: var(--acc);
+  --ring: var(--acc);
+
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-md: var(--sh);
+  --shadow-lg: 0 18px 44px -4px rgba(0, 0, 0, 0.72);
+  --shadow-xl: 0 24px 56px -8px rgba(0, 0, 0, 0.82);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    color: var(--fg);
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--acc);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+/* ============================================================================
+ * 2. SPATIAL ATMOSPHERE (Aurora + Dual Orbs + Scrolling Grid + Horizon + Canvas + Grain)
+ * CRITICAL: NO backdrop-filter inside .atmo
+ * ========================================================================== */
+
+.atmo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aurora {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(40% 36% at 18% 20%, rgba(37, 99, 235, 0.28), transparent),
+    radial-gradient(34% 34% at 84% 12%, rgba(56, 189, 248, 0.20), transparent),
+    radial-gradient(42% 40% at 52% 96%, rgba(29, 78, 216, 0.18), transparent);
+}
+
+.floor {
+  position: absolute;
+  left: -40%;
+  right: -40%;
+  bottom: -6%;
+  height: 56%;
+  transform: perspective(500px) rotateX(64deg);
+  transform-origin: 50% 100%;
+  background:
+    linear-gradient(var(--grid) 1.5px, transparent 1.5px) 0 0 / 64px 64px,
+    linear-gradient(90deg, var(--grid) 1.5px, transparent 1.5px) 0 0 / 64px 64px;
+  -webkit-mask: linear-gradient(transparent, #000 75%);
+  mask: linear-gradient(transparent, #000 75%);
+}
+
+.horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 36%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--acc), transparent);
+  box-shadow: 0 0 28px 6px var(--glow);
+  opacity: 0.45;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(36px);
+  opacity: 0.36;
+  background: var(--acc);
+}
+
+.orb.a {
+  width: 220px;
+  height: 220px;
+  left: 6%;
+  top: 52%;
+}
+
+.orb.b {
+  width: 170px;
+  height: 170px;
+  right: 8%;
+  top: 28%;
+  background: var(--acc2);
+}
+
+#fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.grain {
+  display: none;
+}
+
+/* ============================================================================
+ * 3. GLASS SURFACES, IRIDESCENT TILT & GLARE
+ * ========================================================================== */
+
+.glass-card {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(8px) saturate(115%);
+  backdrop-filter: blur(8px) saturate(115%);
+  box-shadow: var(--sh);
+  contain: layout paint;
+  transition: border-color 200ms ease, box-shadow 220ms var(--ease-expo);
+}
+
+.panel {
+  position: relative;
+  background: linear-gradient(135deg, var(--glass), hsla(var(--h), 60%, 50%, 0.08));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--sh);
+}
+
+.glass-card[data-tilt] {
+  overflow: hidden;
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.2s var(--ease-expo),
+    border-color 0.18s ease,
+    box-shadow 0.2s var(--ease-expo);
+}
+
+.glass-card[data-tilt]:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-lg);
+}
+
+.glass-card[data-tilt]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--acc), transparent 45%, var(--acc2));
+  opacity: 0.7;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.glass-card[data-tilt]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--go, 0);
+  transition: opacity 0.18s ease-out;
+  background: radial-gradient(
+    260px circle at var(--gx, 50%) var(--gy, 0%),
+    hsla(0, 0%, 100%, 0.32),
+    transparent 60%
+  );
+}
+
+.kpi-orb {
+  position: absolute;
+  right: -14px;
+  top: -14px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(var(--glow), transparent 70%);
+}
+
+.glass-popover {
+  border: 1px solid var(--line);
+  background: var(--glass2);
+  -webkit-backdrop-filter: blur(8px) saturate(115%);
+  backdrop-filter: blur(8px) saturate(115%);
+  box-shadow: var(--shadow-xl);
+}
+
+.grad {
+  background: linear-gradient(100deg, var(--acc), var(--acc2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 800;
+}
+
+.btn-gradient {
+  background: var(--btn-grad);
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 8px 24px var(--glow);
+  transition: transform 220ms var(--ease-expo), filter 180ms ease, box-shadow 220ms var(--ease-expo);
+}
+
+.btn-gradient:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.crest-mark {
+  background: var(--btn-grad);
+  box-shadow: 0 0 24px var(--glow);
+}
+
+.rise {
+  animation: riseIn 0.48s var(--ease-expo) var(--d, 0ms) backwards;
+}
+
+.route-stage {
+  animation: routeEnter 0.28s var(--ease-expo) backwards;
+}
+
+@keyframes routeEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes bob {
+  to {
+    translate: 0 -10px;
+  }
+}
+
+/* ============================================================================
+ * 4. SIGNATURE 3D SCENE 1 & 2: CAREER CORE & SECURITY CORE
+ * CRITICAL: NO backdrop-filter on .hero, .stage, .core, or parents of 3D children
+ * ========================================================================== */
+
+.hero {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+  align-items: center;
+  padding: 24px;
+  overflow: hidden;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr 1.15fr;
+  }
+}
+
+.hero .eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--acc);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.stage {
+  perspective: 1100px;
+  height: 360px;
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 640px) {
+  .stage {
+    height: 310px;
+  }
+}
+
+.core {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(60deg + var(--px, 0deg))) rotateZ(calc(-38deg + var(--py, 0deg)));
+  transition: transform 0.2s ease-out;
+}
+
+@media (max-width: 640px) {
+  .core {
+    width: 186px;
+    height: 186px;
+  }
+}
+
+.core.spin {
+  animation: cz 16s linear infinite;
+}
+
+@keyframes cz {
+  from {
+    transform: rotateX(60deg) rotateZ(0);
+  }
+  to {
+    transform: rotateX(60deg) rotateZ(360deg);
+  }
+}
+
+.plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.56), rgba(14, 165, 233, 0.28));
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: inset 0 0 40px rgba(255, 255, 255, 0.25), 0 0 50px var(--glow);
+}
+
+.plate::after {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.52) 50%, transparent 58%);
+  animation: sw 6s ease-in-out infinite;
+}
+
+@keyframes sw {
+  0% {
+    transform: translateX(-70%);
+  }
+  60%,
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+.p1 {
+  transform: translateZ(0);
+}
+
+.p2 {
+  transform: translateZ(40px);
+  inset: 10px;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.26) 0 2px, transparent 2px 14px),
+    linear-gradient(135deg, rgba(37, 99, 235, 0.52), rgba(14, 165, 233, 0.28));
+}
+
+.p3 {
+  transform: translateZ(80px);
+  inset: 20px;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0 2px, transparent 2px 18px),
+    linear-gradient(135deg, rgba(14, 165, 233, 0.46), rgba(37, 99, 235, 0.30));
+}
+
+.p4 {
+  transform: translateZ(125px);
+  inset: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--glass2), var(--glass2)) padding-box,
+    conic-gradient(from 35deg, var(--acc), #ffffff, var(--acc2), var(--acc)) border-box;
+}
+
+.orbit {
+  position: absolute;
+  inset: -44px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--acc);
+  opacity: 0.75;
+  transform: translateZ(125px);
+  animation: oz 18s linear infinite;
+  pointer-events: none;
+}
+
+.orbit.r2 {
+  inset: -88px;
+  border-style: dotted;
+  animation-direction: reverse;
+  animation-duration: 28s;
+  border-color: var(--acc2);
+}
+
+@keyframes oz {
+  to {
+    transform: translateZ(125px) rotateZ(360deg);
+  }
+}
+
+.orbit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--acc2);
+  box-shadow: 0 0 16px 4px var(--glow);
+}
+
+.beam {
+  position: absolute;
+  left: calc(50% - 30px);
+  top: calc(50% - 190px);
+  width: 60px;
+  height: 190px;
+  transform-origin: 50% 100%;
+  transform: translateZ(125px) rotateX(90deg);
+  background: linear-gradient(to top, var(--glow), transparent);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.beam.b2 {
+  transform: translateZ(125px) rotateZ(90deg) rotateX(90deg);
+}
+
+.chip3 {
+  position: absolute;
+  padding: 5px 11px;
+  border-radius: 12px;
+  background: var(--glass2);
+  border: 1px solid var(--acc);
+  box-shadow: 0 0 18px var(--glow);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fg);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: bob 4s ease-in-out infinite alternate;
+}
+
+/* ============================================================================
+ * 5. SIGNATURE 3D SCENE 3: EXTRUDED ISOMETRIC HIRING SKYLINE
+ * CRITICAL: NO backdrop-filter inside .sky / .sk3
+ * ========================================================================== */
+
+.sky {
+  position: relative;
+  perspective: 1150px;
+  height: 360px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 66px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  touch-action: pan-y;
+}
+
+@media (max-width: 640px) {
+  .sky {
+    height: 320px;
+    padding-bottom: 54px;
+  }
+}
+
+.sk3 {
+  position: relative;
+  height: 92px;
+  transform-style: preserve-3d;
+  --rx: 56deg;
+  --rz: -36deg;
+  transform: rotateX(var(--rx)) rotateZ(var(--rz));
+  transition: transform 0.22s ease-out;
+}
+
+@media (max-width: 640px) {
+  .sk3 {
+    transform: rotateX(var(--rx)) rotateZ(var(--rz)) scale(0.76);
+  }
+}
+
+.sfloor {
+  position: absolute;
+  inset: -44px -48px -36px;
+  border-radius: 22px;
+  border: 1px solid var(--line-strong);
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(219, 234, 254, 0.72));
+  box-shadow: 0 22px 48px rgba(5, 9, 20, 0.16);
+}
+
+:root[data-theme="dark"] .sfloor,
+:root.dark .sfloor {
+  background:
+    linear-gradient(rgba(96, 165, 250, 0.20) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(96, 165, 250, 0.20) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(145deg, rgba(8, 13, 24, 0.94), rgba(15, 23, 42, 0.90));
+  box-shadow: 0 26px 56px rgba(0, 0, 0, 0.75);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sfloor {
+    background:
+      linear-gradient(rgba(96, 165, 250, 0.20) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(90deg, rgba(96, 165, 250, 0.20) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(145deg, rgba(8, 13, 24, 0.94), rgba(15, 23, 42, 0.90));
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.75);
+  }
+}
+
+.bar {
+  position: absolute;
+  top: 23px;
+  width: 46px;
+  height: 46px;
+  transform-style: preserve-3d;
+  --H: calc(var(--ht) * var(--k));
+  animation: riseBar 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 0.1s);
+  transition: transform 0.2s ease-out;
+  cursor: pointer;
+  outline: none;
+}
+
+@keyframes riseBar {
+  from {
+    --k: 0;
+  }
+}
+
+.bar:hover,
+.bar:focus-visible,
+.bar[data-active="true"] {
+  transform: translateZ(10px);
+}
+
+.bar .pad {
+  position: absolute;
+  inset: -5px;
+  border-radius: 10px;
+  transform: translateZ(1px);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.34), transparent 72%);
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.bar:hover .pad,
+.bar:focus-visible .pad,
+.bar[data-active="true"] .pad {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.62), transparent 74%);
+}
+
+.bar i {
+  position: absolute;
+  left: 0;
+  width: 46px;
+  height: var(--H);
+  top: calc(23px - var(--H) / 2);
+  backface-visibility: hidden;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  border-right: 1px solid rgba(147, 197, 253, 0.25);
+  background: linear-gradient(
+    180deg,
+    hsla(var(--bh), 95%, 64%, 0.94) 0%,
+    hsla(var(--bh), 88%, 48%, 0.88) 54%,
+    rgba(9, 14, 28, 0.92) 100%
+  );
+}
+
+.bar .a {
+  transform: translateZ(calc(var(--H) / 2)) rotateX(90deg) translateZ(23px);
+  filter: brightness(0.92);
+}
+
+.bar .b {
+  transform: translateZ(calc(var(--H) / 2)) rotateX(90deg) translateZ(-23px) rotateY(180deg);
+  filter: brightness(0.74);
+}
+
+.bar .c {
+  transform: translateZ(calc(var(--H) / 2)) rotateZ(90deg) rotateX(90deg) translateZ(23px);
+  filter: brightness(0.68);
+}
+
+.bar .d {
+  transform: translateZ(calc(var(--H) / 2)) rotateZ(90deg) rotateX(90deg) translateZ(-23px) rotateY(180deg);
+  filter: brightness(1.04);
+}
+
+.bar .t {
+  top: 0;
+  height: 46px;
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  border-radius: 3px;
+  transform: translateZ(var(--H));
+  background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #e0f2fe 45%,
+    hsl(var(--bh) 92% 72%) 100%
+  );
+  box-shadow:
+    inset 0 0 10px rgba(255, 255, 255, 0.9),
+    0 0 22px hsla(var(--bh), 96%, 64%, 0.65);
+}
+
+.bar:hover .t,
+.bar:focus-visible .t,
+.bar[data-active="true"] .t {
+  box-shadow:
+    inset 0 0 12px #ffffff,
+    0 0 30px rgba(56, 189, 248, 0.9);
+}
+
+.bar .cap-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) translateZ(calc(var(--H) + 20px)) rotateZ(calc(var(--rz) * -1)) rotateX(calc(var(--rx) * -1));
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #05070b;
+  border: 1.5px solid rgba(37, 99, 235, 0.65);
+  box-shadow: 0 6px 18px rgba(5, 9, 20, 0.28);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 0.2s ease-out, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bar:hover .cap-badge,
+.bar:focus-visible .cap-badge,
+.bar[data-active="true"] .cap-badge {
+  border-color: #1d4ed8;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+}
+
+.leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+
+.leg span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+  background: hsl(var(--bh) 85% 58%);
+}
+
+/* ============================================================================
+ * 6. TEMPLATE VISUAL PRIMITIVES, CONTROLS, SELECTION DOCK & PRINT SHEET
+ * ========================================================================== */
+
+.ringwrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 6px;
+}
+
+.ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.ring .bg {
+  stroke: var(--line);
+}
+
+.ring .fg {
+  stroke-dasharray: 100;
+  animation: ring 1.3s var(--ease-swiss) 0.2s backwards;
+}
+
+.ringwrap .score {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.ringwrap .score b {
+  font-size: 2rem;
+  line-height: 1;
+  font-family: var(--font-mono);
+}
+
+.ringwrap .score small {
+  color: var(--mut);
+  font-size: 0.72rem;
+}
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.sparkline path {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: draw 1.5s ease-out 0.4s backwards;
+  filter: drop-shadow(0 0 6px var(--glow));
+}
+
+.bar-fill-animated {
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--acc), var(--acc2));
+  animation: grow 0.9s var(--ease-swiss) 0.25s backwards;
+}
+
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--glass2);
+}
+
+.seg button {
+  border: 0;
+  background: none;
+  color: var(--mut);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 13px;
+  cursor: pointer;
+  min-height: 38px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--btn-grad);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.nav-rail-link[aria-current="page"] {
+  background: var(--btn-grad);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 6px 18px var(--glow);
+}
+
+tr[data-sel="true"] {
+  background: rgba(37, 99, 235, 0.14);
+}
+
+.dock {
+  position: sticky;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+
+@media (min-width: 768px) {
+  .dock {
+    bottom: 16px;
+  }
+}
+
+.sheet {
+  background: #ffffff;
+  color: #111827;
+  padding: 28px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .glass-card[data-tilt] {
+    transform: none !important;
+  }
+
+  .core {
+    transform: rotateX(60deg) rotateZ(-38deg) !important;
+  }
+
+  .bar {
+    --k: 1;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+  }
+
+  .atmo,
+  .dock,
+  .seg,
+  .no-print,
+  aside,
+  header:not(.sheet-header),
+  nav {
+    display: none !important;
+  }
+
+  .glass-card {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .sheet {
+    border: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

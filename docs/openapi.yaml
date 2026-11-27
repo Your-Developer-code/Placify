@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  title: CareerForge Placement Management API
+  version: 3.0.0
+  description: Contracts-first REST + SSE API for campus recruiting, college-verified student portfolios, customizable eligibility rules, department-scoped staff governance, interview scheduling, CSV import/export, audit trails, offers, and DPDP privacy compliance.
+servers:
+  - url: /api
+paths:
+  /health:
+    get:
+      summary: API health check
+      responses:
+        '200':
+          description: Service healthy
+  /events/drives:
+    get:
+      summary: Server-Sent Events (SSE) live stream emitting drive:created events when new placement drives are published
+      responses:
+        '200':
+          description: text/event-stream real-time drive events
+  /auth/login:
+    post:
+      summary: Authenticate with email and password or Google Firebase ID token
+      responses:
+        '200':
+          description: Authenticated session established
+  /auth/register:
+    post:
+      summary: Register a new CareerForge user (student, recruiter, staff, or admin)
+      responses:
+        '201':
+          description: Account provisioned
+  /auth/logout:
+    post:
+      summary: Clear active session cookie
+      responses:
+        '200':
+          description: Signed out
+  /auth/me:
+    get:
+      summary: Return active authenticated user summary
+      responses:
+        '200':
+          description: Active user profile
+  /auth/refresh-token:
+    post:
+      summary: Refresh HttpOnly session cookie
+      responses:
+        '200':
+          description: Session refreshed
+  /students/me/profile:
+    get:
+      summary: Fetch active student's academic profile
+      responses:
+        '200':
+          description: Student profile
+    patch:
+      summary: Update active student's academic profile
+      responses:
+        '200':
+          description: Updated student profile
+  /students/me/portfolio:
+    get:
+      summary: Fetch student profile, projects, and achievements
+      responses:
+        '200':
+          description: Complete student portfolio dossier
+  /students/me/projects:
+    post:
+      summary: Submit a new engineering project for Placement Cell verification
+      responses:
+        '201':
+          description: Project created
+  /students/me/projects/{id}:
+    patch:
+      summary: Update an existing engineering project (resets verification status to pending)
+      responses:
+        '200':
+          description: Project updated
+    delete:
+      summary: Delete a portfolio project
+      responses:
+        '200':
+          description: Project deleted
+  /students/me/achievements:
+    post:
+      summary: Submit an achievement or certification for Placement Cell verification
+      responses:
+        '201':
+          description: Achievement created
+  /students/me/achievements/{id}:
+    patch:
+      summary: Update an achievement (resets verification status to pending)
+      responses:
+        '200':
+          description: Achievement updated
+    delete:
+      summary: Delete an achievement
+      responses:
+        '200':
+          description: Achievement deleted
+  /verifications:
+    get:
+      summary: List student projects and achievements verification queue (Staff/Admin)
+      responses:
+        '200':
+          description: Verification queue items
+  /verifications/{itemType}/{id}:
+    patch:
+      summary: Verify or request revisions on a student project or achievement (Staff/Admin)
+      responses:
+        '200':
+          description: Verification status updated
+  /students/import-csv:
+    post:
+      summary: Bulk import verified student records from CSV text (Staff/Admin)
+      responses:
+        '201':
+          description: CSV import summary with imported/skipped counts and per-row validation errors
+  /companies:
+    get:
+      summary: List verified partner companies with HR contacts and drive counts
+      responses:
+        '200':
+          description: Partner company directory
+    post:
+      summary: Register a new partner company profile (Staff/Admin)
+      responses:
+        '201':
+          description: Company created
+  /companies/{id}:
+    patch:
+      summary: Update partner company profile or HR coordinator details (Staff/Admin)
+      responses:
+        '200':
+          description: Company updated
+  /talent:
+    get:
+      summary: Browse verified student portfolios with CGPA/department/skill filters (Recruiter/Staff/Admin)
+      responses:
+        '200':
+          description: Verified student dossiers
+  /drives:
+    get:
+      summary: List campus placement drives
+      responses:
+        '200':
+          description: Drives list
+    post:
+      summary: Publish a new campus placement drive (Staff/Admin)
+      responses:
+        '201':
+          description: Drive created
+  /drives/{id}/dossier:
+    get:
+      summary: Retrieve rich company profile, CTC breakup, selection rounds, skill-gap check, past hires, and alumni prep tips
+      responses:
+        '200':
+          description: Complete drive dossier
+  /analytics/past:
+    get:
+      summary: Multi-year hiring trends, company CTC benchmarks, department outcomes, and alumni interview experiences
+      responses:
+        '200':
+          description: Past placement analytics summary
+  /interview-experiences:
+    post:
+      summary: Publish an alumni interview experience report
+      responses:
+        '201':
+          description: Experience published
+  /applications:
+    get:
+      summary: List applications scoped to student, recruiter's company, or all for staff/admin
+      responses:
+        '200':
+          description: Paginated applications
+    post:
+      summary: Submit a new placement application
+      responses:
+        '201':
+          description: Application submitted
+  /applications/{id}:
+    get:
+      summary: Get application detail
+      responses:
+        '200':
+          description: Application detail
+    patch:
+      summary: Update application stage and reviewer notes (Staff/Admin/Company-Scoped Recruiter)
+      responses:
+        '200':
+          description: Application updated
+    delete:
+      summary: Soft-delete / withdraw application
+      responses:
+        '200':
+          description: Application withdrawn
+  /applications/export.csv:
+    get:
+      summary: Export filtered applications ledger as RFC-4180 CSV (Staff/Admin/Recruiter)
+      responses:
+        '200':
+          description: text/csv attachment
+  /interviews:
+    get:
+      summary: List interview rounds scoped to student, department, company, or full campus
+      responses:
+        '200':
+          description: Interview round schedule
+    post:
+      summary: Schedule a new interview round for an active applicant (Staff/Admin/Recruiter)
+      responses:
+        '201':
+          description: Interview round scheduled
+  /interviews/{id}:
+    patch:
+      summary: Student confirms/requests reschedule or Staff/Recruiter completes/cancels interview round
+      responses:
+        '200':
+          description: Interview round updated
+  /audit-logs:
+    get:
+      summary: Query append-only governance audit trail (Staff/Admin, department-scoped when assigned)
+      responses:
+        '200':
+          description: Paginated audit log entries
+  /offers:
+    get:
+      summary: List formal placement offers
+      responses:
+        '200':
+          description: Offers list
+    post:
+      summary: Issue an offer for an application (Staff/Admin)
+      responses:
+        '201':
+          description: Offer issued
+  /offers/{id}:
+    get:
+      summary: Get offer detail
+      responses:
+        '200':
+          description: Offer detail
+    patch:
+      summary: Accept or decline a formal offer
+      responses:
+        '200':
+          description: Offer updated
+  /notifications:
+    get:
+      summary: List user notifications for top-bar alert popover
+      responses:
+        '200':
+          description: Notifications list
+  /notifications/{id}/read:
+    post:
+      summary: Mark notification as read
+      responses:
+        '200':
+          description: Notification marked read
+  /notifications/mark-all-read:
+    post:
+      summary: Mark all unread notifications as read
+      responses:
+        '200':
+          description: Bulk read count
+  /privacy/consent:
+    get:
+      summary: Get user privacy consent preferences
+      responses:
+        '200':
+          description: Consent flags
+    post:
+      summary: Update privacy consent flags
+      responses:
+        '200':
+          description: Consent updated
+  /privacy/my-data:
+    get:
+      summary: Export user data archive as JSON
+      responses:
+        '200':
+          description: Machine-readable JSON snapshot
+  /privacy/deletion-request:
+    post:
+      summary: Submit a DPDP / institutional deletion request
+      responses:
+        '201':
+          description: Deletion request recorded
+  /privacy/deletion-requests:
+    get:
+      summary: List privacy deletion requests (user-scoped or all for Admin)
+      responses:
+        '200':
+          description: Deletion requests list
+  /privacy/deletion-requests/{id}:
+    patch:
+      summary: Approve or reject a privacy deletion request (Admin only)
+      responses:
+        '200':
+          description: Deletion request status updated
+  /dashboard/student:
+    get:
+      summary: Student overview dashboard summary
+      responses:
+        '200':
+          description: Student KPIs and recent activity
+  /dashboard/staff:
+    get:
+      summary: Staff operations dashboard summary
+      responses:
+        '200':
+          description: Pipeline KPIs, pending verifications, and recent candidates
+  /dashboard/admin/summary:
+    get:
+      summary: Executive university placement summary
+      responses:
+        '200':
+          description: Cohort conversion metrics and privacy queue
+  /dashboard/recruiter:
+    get:
+      summary: Company-scoped recruiter portal summary
+      responses:
+        '200':
+          description: Company drives, applicants, and top college-verified candidates

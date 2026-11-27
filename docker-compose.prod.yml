@@ -1,0 +1,28 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SQL_HOST: ${SQL_HOST}
+      SQL_DB_NAME: ${SQL_DB_NAME}
+      SQL_USER: ${SQL_USER}
+      SQL_PASSWORD: ${SQL_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET}
+      LOG_LEVEL: info
+      FEATURE_DEMO_ROLE_SWITCH: 'false'
+    ports:
+      - '3000:3000'
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: always
+    ports:
+      - '80:80'
+    depends_on:
+      - api
