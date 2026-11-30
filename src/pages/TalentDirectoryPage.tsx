@@ -534,16 +534,34 @@ export function TalentDirectoryPage() {
                       ))}
                     </div>
                     {dossier.placementEligibilityFlag && (
-                      <Badge
-                        tone={
-                          dossier.placementEligibilityFlag.tierStatus === 'unplaced'
-                            ? 'success'
-                            : dossier.placementEligibilityFlag.eligibleForUpgrade
-                              ? 'info'
-                              : 'neutral'
-                        }
-                        label={dossier.placementEligibilityFlag.label}
-                      />
+                      <button
+                        type="button"
+                        title="Toggle talent eligibility filter"
+                        onClick={() => {
+                          const targetFilter =
+                            dossier.placementEligibilityFlag!.tierStatus === 'unplaced'
+                              ? 'unplaced'
+                              : dossier.placementEligibilityFlag!.eligibleForUpgrade
+                                ? 'upgrade_eligible'
+                                : 'all';
+                          if (targetFilter === 'all') return;
+                          setEligibilityFilter((prev) =>
+                            prev === targetFilter ? 'all' : targetFilter,
+                          );
+                        }}
+                        className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      >
+                        <Badge
+                          tone={
+                            dossier.placementEligibilityFlag.tierStatus === 'unplaced'
+                              ? 'success'
+                              : dossier.placementEligibilityFlag.eligibleForUpgrade
+                                ? 'info'
+                                : 'neutral'
+                          }
+                          label={dossier.placementEligibilityFlag.label}
+                        />
+                      </button>
                     )}
                   </div>
                 </div>

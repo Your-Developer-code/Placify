@@ -2482,7 +2482,7 @@ export async function updateUserGovernanceService(
       category: 'system',
       title: 'Placify Institutional Account Approved',
       message: `Your ${updated.role} account has been verified and activated by ${actor.fullName}.`,
-      actionUrl: '/dashboard',
+      actionUrl: '/',
     });
   }
 

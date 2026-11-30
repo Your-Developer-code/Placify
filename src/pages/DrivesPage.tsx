@@ -1416,7 +1416,19 @@ export function DrivesPage() {
                         </span>
                       )}
                       {drive.compensationTier && (
-                        <CompensationTierBadge tier={drive.compensationTier} />
+                        <button
+                          type="button"
+                          title="Filter drives by this compensation tier"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTierFilter((prev) =>
+                              prev === drive.compensationTier ? 'all' : drive.compensationTier!,
+                            );
+                          }}
+                          className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        >
+                          <CompensationTierBadge tier={drive.compensationTier} />
+                        </button>
                       )}
                       <Badge
                         tone={

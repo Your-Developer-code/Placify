@@ -675,7 +675,9 @@ export function PlacementRosterPage() {
                       : 'Awaiting accepted offers'
                   }
                   icon={<Award className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => (isAdminHub ? handleTabChange('offers') : navigate('/analytics'))}
+                  onClick={() =>
+                    handleTabChange(isAdminHub ? 'offers' : 'readiness')
+                  }
                 />
               </div>
             ) : null}
@@ -803,6 +805,21 @@ export function PlacementRosterPage() {
                   tone="warning"
                   title={`${selectedStudent.openDiscrepancyCount} College Ledger Mismatch(es)`}
                   description="New placement applications are blocked until the discrepancy in Verify & Ledger is resolved."
+                  action={
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        const roll = selectedStudent.rollNumber;
+                        setSelectedStudent(null);
+                        navigate(
+                          `/verifications?tab=ledger&search=${encodeURIComponent(roll)}`,
+                        );
+                      }}
+                    >
+                      Resolve in Verify &amp; Ledger →
+                    </Button>
+                  }
                 />
               )}
 

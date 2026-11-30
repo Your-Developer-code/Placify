@@ -1274,7 +1274,7 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
       title: '2027 Batch Placement Trends Published',
       message:
         'Explore verified 2019–2027 KLE Tech placement counts, NIRF UG-4 benchmarks, and open Batch 2027 drives on your Placify dashboard.',
-      actionUrl: '/dashboard',
+      actionUrl: '/?tab=trends',
     });
   }
 }

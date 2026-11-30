@@ -257,21 +257,33 @@ export function NotificationInboxTemplate({
 export function AuthLoginTemplate({
   heroImage,
   cardContent,
+  directorySection,
 }: {
   heroImage: ReactNode;
   cardContent: ReactNode;
+  directorySection?: ReactNode;
 }) {
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-5 lg:grid-cols-[1.1fr_1fr] items-stretch">
-      <section
-        aria-label="Placify security and architecture overview"
-        className="panel rise hidden lg:flex flex-col justify-between overflow-hidden p-8"
-      >
-        {heroImage}
-      </section>
-      <section className="glass-card rise p-6 sm:p-9 flex flex-col justify-center">
-        {cardContent}
-      </section>
+    <div className="mx-auto w-full max-w-7xl space-y-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        <section
+          aria-label="Placify security and architecture overview"
+          className="panel rise hidden lg:flex lg:col-span-7 flex-col justify-between overflow-hidden p-6 xl:p-7"
+        >
+          {heroImage}
+        </section>
+        <section className="glass-card rise lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between">
+          {cardContent}
+        </section>
+      </div>
+      {directorySection && (
+        <section
+          aria-label="Campus demonstration account directory"
+          className="glass-card rise p-5 sm:p-6"
+        >
+          {directorySection}
+        </section>
+      )}
     </div>
   );
 }

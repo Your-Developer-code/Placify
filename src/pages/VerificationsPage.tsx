@@ -21,7 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   bulkResolveDiscrepanciesSchema,
   bulkVerifyPortfolioSchema,
@@ -1972,20 +1972,28 @@ export function VerificationsPage() {
                 placeholder="Student name, USN, skill topic, or phase..."
               />
             </div>
-            {roadmapSearch && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setRoadmapSearch('');
-                  const next = new URLSearchParams(searchParams);
-                  next.delete('search');
-                  setSearchParams(next, { replace: true });
-                }}
+            <div className="flex flex-wrap items-center gap-2">
+              {roadmapSearch && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setRoadmapSearch('');
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('search');
+                    setSearchParams(next, { replace: true });
+                  }}
+                >
+                  Reset Search
+                </Button>
+              )}
+              <Link
+                to="/roster?tab=readiness"
+                className="inline-flex min-h-[32px] items-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--primary)]/50 hover:text-[var(--primary)]"
               >
-                Reset Search
-              </Button>
-            )}
+                Cohort Readiness →
+              </Link>
+            </div>
           </SurfaceCard>
           {roadmapProofsQuery.isLoading ? (
             <div className="space-y-4">

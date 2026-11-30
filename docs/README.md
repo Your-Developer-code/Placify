@@ -32,7 +32,8 @@ All architectural specifications, security policies, operational guides, feature
 
 | Document | Scope |
 | :--- | :--- |
-| [Seeded Accounts & Quick-Login Guide](guides/DEMO.md) | All 8 `@demo.placify.local` quick-login personas, USNs, passwords, and seeding flows. |
+| [Local Integration, Architecture & Workflow Guide](guides/LOCAL_INTEGRATION.md) | Tool-agnostic zip-to-local setup runbook, one-sentence tech stack summary, and ASCII + Mermaid architecture & workflow diagrams. |
+| [Seeded Accounts & Quick-Login Guide](guides/DEMO.md) | All `@demo.placify.local` quick-login personas, USNs, passwords, and seeding flows. |
 | [Deployment Guide](guides/DEPLOYMENT.md) | Local PGlite mode, external PostgreSQL / Docker Compose, environment variables, and Cloud Run notes. |
 | [Structured Interview Feedback & Appeals](guides/FEEDBACK.md) | Scorecard isolation (`scorecard: null` for students), released prep tags, and Campus Officer appeal resolution. |
 

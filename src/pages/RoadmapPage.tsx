@@ -313,17 +313,32 @@ export function RoadmapPage() {
   const [refreshingVideosId, setRefreshingVideosId] = useState<number | null>(null);
 
   const [isEditPlanOpen, setIsEditPlanOpen] = useState(false);
-  const [selectedPhase, setSelectedPhase] = useState<PhaseFilter>('all');
+  const rawTab = searchParams.get('tab');
+  const activeTab: RoadmapTab =
+    rawTab === 'phases' || rawTab === 'activity' ? rawTab : 'overview';
+
+  const rawPhase = searchParams.get('phase');
+  const selectedPhase: PhaseFilter =
+    rawPhase === 'foundations' || rawPhase === 'build' || rawPhase === 'prove' || rawPhase === 'apply'
+      ? rawPhase
+      : 'all';
+
+  const setSelectedPhase = (nextPhase: PhaseFilter) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextPhase === 'all') {
+      next.delete('phase');
+    } else {
+      next.set('phase', nextPhase);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   const [expandedDetailsMap, setExpandedDetailsMap] = useState<Record<number, boolean>>({});
 
   const [proofMilestone, setProofMilestone] = useState<MilestoneRecord | null>(null);
   const [proofKind, setProofKind] = useState<MilestoneEvidenceKind>('link');
   const [proofValue, setProofValue] = useState('');
   const [proofError, setProofError] = useState<string | null>(null);
-
-  const rawTab = searchParams.get('tab');
-  const activeTab: RoadmapTab =
-    rawTab === 'phases' || rawTab === 'activity' ? rawTab : 'overview';
 
   const handleTabChange = (nextTab: RoadmapTab) => {
     const next = new URLSearchParams(searchParams);
@@ -332,8 +347,14 @@ export function RoadmapPage() {
   };
 
   const jumpToPhase = (phase: PhaseFilter) => {
-    setSelectedPhase(phase);
-    handleTabChange('phases');
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', 'phases');
+    if (phase === 'all') {
+      next.delete('phase');
+    } else {
+      next.set('phase', phase);
+    }
+    setSearchParams(next, { replace: true });
   };
 
   const roadmapQuery = useQuery({
@@ -1246,9 +1267,12 @@ export function RoadmapPage() {
                       <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
                       <Heading level={3}>Skills matrix</Heading>
                     </div>
-                    <Text size="xs" muted>
-                      Your profile
-                    </Text>
+                    <Link
+                      to="/profile?tab=portfolio"
+                      className="text-xs font-medium text-[var(--primary)] hover:underline"
+                    >
+                      Manage in Dossier →
+                    </Link>
                   </div>
 
                   {portfolioQuery.isLoading ? (
@@ -1733,21 +1757,30 @@ export function RoadmapPage() {
                   </Text>
                 ) : (
                   <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
-                    {completedActivityEntries.map((entry) => (
-                      <li key={entry.id} className="py-2.5 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-medium text-[var(--foreground)]">
-                            {entry.summary}
-                          </span>
-                          <span className="shrink-0 font-mono tabular-nums text-[11px] text-[var(--muted-foreground)]">
-                            {formatShortDateTime(entry.timestamp)}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-                          {entry.title}
-                        </p>
-                      </li>
-                    ))}
+                    {completedActivityEntries.map((entry) => {
+                      const matchedMs = milestones.find((m) => m.title === entry.title);
+                      return (
+                        <li key={entry.id} className="py-1.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => jumpToPhase(matchedMs?.phase ?? 'all')}
+                            className="w-full rounded-[var(--radius-sm)] px-2 py-1.5 -mx-2 text-left transition-colors hover:bg-[var(--surface-muted)] cursor-pointer"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-medium text-[var(--foreground)]">
+                                {entry.summary}
+                              </span>
+                              <span className="shrink-0 font-mono tabular-nums text-[11px] text-[var(--muted-foreground)]">
+                                {formatShortDateTime(entry.timestamp)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[var(--primary)]">
+                              {entry.title} →
+                            </p>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </SurfaceCard>

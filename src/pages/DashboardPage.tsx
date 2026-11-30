@@ -29,6 +29,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   AdminDashboardSummary,
+  ApplicationStatus,
   CompanyOutreachRecord,
   OfferStatus,
   RecruiterDashboardSummary,
@@ -716,15 +717,21 @@ function StudentDashboardView() {
                 </Link>
               </div>
 
-              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)] space-y-1">
-                <p>
-                  <span className="font-semibold text-[var(--foreground)]">Vikas Training:</span>{' '}
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)] space-y-1.5">
+                <Link
+                  to="/roadmap"
+                  className="block rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                >
+                  <span className="font-semibold text-[var(--foreground)]">Vikas Training →</span>{' '}
                   {campusTrends.trainingVikas}
-                </p>
-                <p>
-                  <span className="font-semibold text-[var(--foreground)]">Project Ladder:</span>{' '}
+                </Link>
+                <Link
+                  to="/profile?tab=portfolio"
+                  className="block rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                >
+                  <span className="font-semibold text-[var(--foreground)]">Project Ladder →</span>{' '}
                   {campusTrends.projectLadder}
-                </p>
+                </Link>
               </div>
             </SurfaceCard>
 
@@ -1630,6 +1637,9 @@ function RecruiterDashboardView() {
                 </Link>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => navigate('/drives')}>
+                  Company Drives
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => navigate('/talent')}>
                   Shortlist &amp; Invite
                 </Button>
@@ -1638,6 +1648,35 @@ function RecruiterDashboardView() {
                 </Button>
               </div>
             </SurfaceCard>
+
+            {data.pipelineBreakdown.length > 0 && (
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Heading level={3}>Stage Quick Filter</Heading>
+                  <button
+                    type="button"
+                    onClick={() => setTab('analytics')}
+                    className="text-xs font-medium text-[var(--primary)] hover:underline cursor-pointer"
+                  >
+                    Funnel view →
+                  </button>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                  {data.pipelineBreakdown.map((stage) => (
+                    <Link
+                      key={stage.status}
+                      to={`/pipeline?tab=applications&status=${encodeURIComponent(stage.status)}`}
+                      className="flex items-center justify-between px-3.5 py-2 transition-colors hover:bg-[var(--surface-muted)]"
+                    >
+                      <StatusBadge status={stage.status as ApplicationStatus} />
+                      <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                        {stage.count} candidates
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </SurfaceCard>
+            )}
 
             {data.companyProfile && (
               <SurfaceCard className="space-y-2.5">
@@ -2529,10 +2568,13 @@ function AdminDashboardView() {
                   </Link>
                 </div>
                 {data.policyConfig && (
-                  <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                  <Link
+                    to="/governance?tab=policy"
+                    className="block font-mono text-[11px] tabular-nums text-[var(--primary)] hover:underline"
+                  >
                     Cap {data.policyConfig.maxActiveApplications} apps · Upgrade ≥{' '}
-                    {data.policyConfig.upgradeMultiplier.toFixed(2)}x CTC
-                  </p>
+                    {data.policyConfig.upgradeMultiplier.toFixed(2)}x CTC →
+                  </Link>
                 )}
               </SurfaceCard>
             )}

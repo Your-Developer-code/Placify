@@ -298,6 +298,7 @@ export default function App() {
                           />
 
                           {/* Backward-compatible redirects for legacy routes & notification deep links */}
+                          <Route path="/dashboard" element={<Navigate to="/" replace />} />
                           <Route path="/applications" element={<ApplicationsRouteView />} />
                           <Route path="/interviews" element={<Navigate to="/pipeline?tab=interviews" replace />} />
                           <Route path="/offers" element={<LegacyOffersRedirect />} />

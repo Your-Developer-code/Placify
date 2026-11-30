@@ -486,6 +486,9 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
       <Moon className="h-4 w-4" aria-hidden="true" />
     );
 
+  const isPublicAuthCanvas =
+    !user && (location.pathname === '/login' || location.pathname === '/register');
+
   return (
     <div className="relative min-h-screen text-[var(--foreground)]">
       {/* Ambient Spatial Atmosphere: Aurora + Orbs + Perspective Grid + Horizon + 70-Particle Canvas + Grain */}
@@ -520,6 +523,38 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {isPublicAuthCanvas && (
+              <nav aria-label="Authentication navigation" className="hidden md:flex items-center gap-1.5 mr-1">
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    cn(
+                      'inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap',
+                      isActive
+                        ? 'bg-[var(--accent-surface)] text-[var(--primary)] border border-[var(--primary)]/35'
+                        : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-muted)]',
+                    )
+                  }
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign In</span>
+                </NavLink>
+                <NavLink
+                  to="/register"
+                  className={({ isActive }) =>
+                    cn(
+                      'inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap',
+                      isActive
+                        ? 'bg-[var(--accent-surface)] text-[var(--primary)] border border-[var(--primary)]/35'
+                        : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-muted)]',
+                    )
+                  }
+                >
+                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Create Account</span>
+                </NavLink>
+              </nav>
+            )}
             {user && (
               <div className="hidden lg:block">
                 <UserRoleBadge role={user.role} />
@@ -551,13 +586,21 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Shell Body: Sticky Glass Sidebar (>= 768px) + Main Content */}
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-5 px-3 sm:px-4 pt-5 pb-28 md:grid-cols-[224px_minmax(0,1fr)] lg:grid-cols-[252px_minmax(0,1fr)] md:items-start md:px-6 md:pb-12">
-        <aside className="hidden md:block sticky top-[84px]">
-          <div className="glass-card max-h-[calc(100vh-104px)] overflow-y-auto">
-            {renderSidebarContent()}
-          </div>
-        </aside>
+      {/* Shell Body: Sticky Glass Sidebar (>= 768px on workspace routes) + Main Content */}
+      <div
+        className={cn(
+          'mx-auto max-w-[1440px] px-3 sm:px-4 pt-5 pb-28 md:px-6 md:pb-12',
+          !isPublicAuthCanvas &&
+            'grid grid-cols-1 gap-5 md:grid-cols-[224px_minmax(0,1fr)] lg:grid-cols-[252px_minmax(0,1fr)] md:items-start',
+        )}
+      >
+        {!isPublicAuthCanvas && (
+          <aside className="hidden md:block sticky top-[84px]">
+            <div className="glass-card max-h-[calc(100vh-104px)] overflow-y-auto">
+              {renderSidebarContent()}
+            </div>
+          </aside>
+        )}
 
         <main
           id="main-content"

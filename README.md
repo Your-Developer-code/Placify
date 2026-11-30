@@ -51,6 +51,8 @@ npm run dev
 
 Run `npm run doctor` to verify Node version, `.env` variables, database connectivity, `SESSION_SECRET`, and optional Gemini configuration.
 
+For an autonomous step-by-step integration runbook (ready for extracted `.zip` archives), tech stack summary, and ASCII + Mermaid architecture/workflow diagrams, see [`docs/guides/LOCAL_INTEGRATION.md`](docs/guides/LOCAL_INTEGRATION.md).
+
 ---
 
 ## Seeded Campus Accounts (`@demo.placify.local`)
@@ -81,5 +83,5 @@ Full master index: [`docs/README.md`](docs/README.md)
 
 - **Architecture (`docs/architecture/`)**: [Product Vision](docs/architecture/PRODUCT.md) · [Domain Workflows](docs/architecture/WORKFLOWS.md) · [Data Architecture](docs/architecture/DATA.md) · [Realtime SSE](docs/architecture/REALTIME.md) · [OpenAPI 3.1](docs/architecture/openapi.yaml)
 - **Security (`docs/security/`)**: [Permissions Matrix](docs/security/PERMISSIONS.md) · [Privacy & DPDP](docs/security/PRIVACY.md) · [Engineering & AI Rules](docs/security/AI_RULES.md)
-- **Guides (`docs/guides/`)**: [Seeded Accounts & Login](docs/guides/DEMO.md) · [Deployment](docs/guides/DEPLOYMENT.md) · [Feedback & Appeals](docs/guides/FEEDBACK.md)
+- **Guides (`docs/guides/`)**: [Local Integration & Diagrams](docs/guides/LOCAL_INTEGRATION.md) · [Seeded Accounts & Login](docs/guides/DEMO.md) · [Deployment](docs/guides/DEPLOYMENT.md) · [Feedback & Appeals](docs/guides/FEEDBACK.md)
 - **Features & Planning**: [Milestone Roadmap](docs/features/ROADMAP.md) · [Architecture ADRs](docs/adr/) · [Known Gaps](docs/work/GAPS.md) · [Task Board](docs/work/BOARD.md) · [Task CLI Guide](docs/work/TASK_WORKFLOW.md)

@@ -646,6 +646,9 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
                     rows={data.yearlyTrends}
                     columns={yearlyColumns}
                     getRowKey={(row) => row.academicYear}
+                    onRowClick={() =>
+                      navigate(isStudent ? '/?tab=history' : '/drives?cycle=historical')
+                    }
                     tableCaption="Year-over-year hiring trends"
                     renderChart={() => (
                       <AreaLineTrendChart
@@ -682,10 +685,12 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
                       rows={data.departmentOutcomes}
                       columns={deptOutcomeColumns}
                       getRowKey={(row) => row.department}
-                      onRowClick={
-                        !isStudent
-                          ? (row) => navigate(`/roster?department=${encodeURIComponent(row.department)}`)
-                          : undefined
+                      onRowClick={(row) =>
+                        navigate(
+                          isStudent
+                            ? `/drives?department=${encodeURIComponent(row.department)}`
+                            : `/roster?department=${encodeURIComponent(row.department)}`,
+                        )
                       }
                       emptyTitle="No department outcomes recorded yet"
                       emptyDescription="Multi-year outcomes will appear once historical hires are logged."
@@ -696,13 +701,18 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
 
               {((data.nirfBenchmarks?.length ?? 0) > 0 || (data.knownConflicts?.length ?? 0) > 0) && (
                 <SurfaceCard className="space-y-4">
-                  <div>
-                    <Heading level={2}>NIRF UG-4 Benchmarks &amp; Public Provenance</Heading>
-                    <Text muted size="xs">
-                      {data.institutionInfo
-                        ? `${data.institutionInfo.name} (${data.institutionInfo.formerName}) · ${data.institutionInfo.address}`
-                        : 'Official NIRF UG-4 median benchmarks and source provenance notes.'}
-                    </Text>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <Heading level={2}>NIRF UG-4 Benchmarks &amp; Public Provenance</Heading>
+                      <Text muted size="xs">
+                        {data.institutionInfo
+                          ? `${data.institutionInfo.name} (${data.institutionInfo.formerName}) · ${data.institutionInfo.address}`
+                          : 'Official NIRF UG-4 median benchmarks and source provenance notes.'}
+                      </Text>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => handleTabChange('funnel')}>
+                      Inspect Benchmarks →
+                    </Button>
                   </div>
                   {(data.nirfBenchmarks?.length ?? 0) > 0 && (
                     <DataTable

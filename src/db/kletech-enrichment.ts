@@ -2,20 +2,37 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import type { UserSummary } from '../contracts/index.ts';
 import { KLE_TECH_AFFILIATION_BODIES } from '../contracts/enums.ts';
 import { db } from './index.ts';
+import { hashPassword } from '../server/password.ts';
 import {
   applications,
+  auditLogs,
   companies,
   companyOutreach,
+  deletionRequests,
   drives,
+  guidanceMessages,
+  guidanceSessions,
   interviewExperiences,
   interviews,
   interviewScorecards,
+  milestoneEvidence,
+  milestoneResources,
+  milestones,
+  milestoneSources,
+  milestoneTasks,
+  recruiterProfiles,
+  roadmapActivityLogs,
+  roadmaps,
+  roadmapVersions,
   studentAchievements,
+  studentPolicyWaivers,
   students,
   users,
+  uxFeedback,
   verificationSyncRuns,
 } from './schema.ts';
 import { runCollegeLedgerSyncService } from '../server/services/verification-ledger-service.ts';
+import { resolveCuratedYoutubeResourcesForTopic } from '../server/services/roadmap-videos.ts';
 
 export const OFFICER_AVATARS: Readonly<Record<string, string>> = {
   'arvind.deshpande@demo.placify.local': '/src/assets/images/avatar_dean_kerure_1795767681979.jpg',
@@ -1042,5 +1059,704 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         isSyntheticEstimate: true,
       })),
     );
+  }
+
+  // 9. Heal any legacy notification action URLs pointing to /dashboard
+  await db.execute(sql`
+    UPDATE notifications
+    SET action_url = '/?tab=trends'
+    WHERE action_url = '/dashboard'
+  `);
+
+  const cseDemoStudent = batch2027Students.find((s) => s.rollNumber === 'SYN27CSE001');
+  const eceDemoStudent = batch2027Students.find((s) => s.rollNumber === 'SYN27ECE002');
+  const mecDemoStudent = batch2027Students.find((s) => s.rollNumber === 'SYN27MEC003');
+
+  const drive2027InfosysSp = open2027Drives.find((d) =>
+    d.description.includes('drive_id=2027-infosys-2'),
+  );
+  const drive2027Applied = open2027Drives.find((d) =>
+    d.description.includes('drive_id=2027-applied-materials'),
+  );
+  const drive2027Ti = open2027Drives.find((d) =>
+    d.description.includes('drive_id=2027-texas-instruments'),
+  );
+
+  // 10. Demo pipeline depth for Aarav (SYN27CSE001) & Meera (SYN27ECE002)
+  // Keeps active applications <= 1/5 and preserves Infosys 2027-infosys pending invite & Rohan's ledger block
+  if (cseDemoStudent && officerUser) {
+    const aaravAppsRes = await db.execute<{ cnt: number }>(sql`
+      SELECT count(*)::int AS cnt FROM applications WHERE student_id = ${cseDemoStudent.studentId}
+    `);
+    if (Number(aaravAppsRes.rows[0]?.cnt ?? 0) === 0 && drive2027InfosysSp) {
+      const [activeApp] = await db
+        .insert(applications)
+        .values({
+          studentId: cseDemoStudent.studentId,
+          driveId: drive2027InfosysSp.id,
+          status: 'interviewing',
+          coverNote:
+            'Specialist Programmer track candidate with verified CTIE hackathon prototype and distributed SQL project.',
+          staffNotes: 'source=synthetic_demo; Cleared OA (3/3 problems) and shortlisted for Round 2 Technical Panel.',
+          appliedAt: new Date(Date.UTC(2026, 10, 14, 9, 30)),
+          updatedAt: new Date(Date.UTC(2026, 10, 21, 11, 15)),
+        })
+        .returning({ id: applications.id });
+
+      if (activeApp) {
+        await db.insert(interviews).values({
+          applicationId: activeApp.id,
+          studentId: cseDemoStudent.studentId,
+          driveId: drive2027InfosysSp.id,
+          roundNumber: 2,
+          roundTitle: 'Specialist Programmer Technical Panel',
+          scheduledAt: new Date(Date.UTC(2026, 11, 8, 10, 30)),
+          durationMinutes: 60,
+          mode: 'virtual',
+          locationOrLink: `https://demo.placify.local/meet/kletech-sp-${activeApp.id}`,
+          interviewerName: 'Neha Sharma (Infosys SP Panel)',
+          status: 'confirmed',
+          notes: 'Topics: Graph DP, PostgreSQL B-Tree indexing, and REST API concurrency.',
+          createdByUserId: officerUser.id,
+        });
+      }
+
+      if (drive2027Applied) {
+        const [pastApp] = await db
+          .insert(applications)
+          .values({
+            studentId: cseDemoStudent.studentId,
+            driveId: drive2027Applied.id,
+            status: 'rejected',
+            coverNote:
+              'Applying for Software & Systems Engineer role with TypeScript and telemetry service experience.',
+            staffNotes: 'source=synthetic_demo; Eliminated after Round 2 technical depth check.',
+            appliedAt: new Date(Date.UTC(2026, 10, 8, 10, 0)),
+            updatedAt: new Date(Date.UTC(2026, 10, 22, 16, 0)),
+          })
+          .returning({ id: applications.id });
+
+        if (pastApp) {
+          const [pastIv] = await db
+            .insert(interviews)
+            .values({
+              applicationId: pastApp.id,
+              studentId: cseDemoStudent.studentId,
+              driveId: drive2027Applied.id,
+              roundNumber: 2,
+              roundTitle: 'Round 2 Core Architecture & SQL Panel',
+              scheduledAt: new Date(Date.UTC(2026, 10, 20, 11, 0)),
+              durationMinutes: 45,
+              mode: 'virtual',
+              locationOrLink: `https://demo.placify.local/meet/kletech-amat-${pastApp.id}`,
+              interviewerName: 'Applied Materials Engineering Panel',
+              status: 'completed',
+              notes: 'Completed technical evaluation with released student prep tags.',
+              createdByUserId: officerUser.id,
+            })
+            .returning({ id: interviews.id });
+
+          if (pastIv) {
+            await db.insert(interviewScorecards).values({
+              interviewId: pastIv.id,
+              evaluatorUserId: officerUser.id,
+              evaluatorName: 'Applied Materials Panelist',
+              technicalScore: 3,
+              problemSolvingScore: 3,
+              communicationScore: 4,
+              overallRecommendation: 'hold',
+              feedbackSummary:
+                'Strong TypeScript architecture and calm walkthrough, but needs tighter distributed caching trade-offs and composite SQL index justification.',
+              releasedFeedbackTags: ['System Design', 'SQL Indexing'],
+              studentVisibleSummary:
+                'Strong code structure and communication. Strengthen Redis caching invalidation trade-offs and composite PostgreSQL indexing for Round 2 panels.',
+              feedbackReleaseStatus: 'released',
+              feedbackReleasedAt: new Date(Date.UTC(2026, 10, 22, 16, 15)),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (eceDemoStudent && officerUser && drive2027Ti) {
+    const meeraAppsRes = await db.execute<{ cnt: number }>(sql`
+      SELECT count(*)::int AS cnt FROM applications WHERE student_id = ${eceDemoStudent.studentId}
+    `);
+    if (Number(meeraAppsRes.rows[0]?.cnt ?? 0) === 0) {
+      const [meeraApp] = await db
+        .insert(applications)
+        .values({
+          studentId: eceDemoStudent.studentId,
+          driveId: drive2027Ti.id,
+          status: 'shortlisted',
+          coverNote:
+            'ECE candidate with verified VLSI Timing Analyzer Lab project and Verilog static timing proficiency.',
+          staffNotes: 'source=synthetic_demo; Shortlisted for Texas Instruments Layout Intern Round 1.',
+          appliedAt: new Date(Date.UTC(2026, 10, 15, 11, 0)),
+          updatedAt: new Date(Date.UTC(2026, 10, 21, 15, 0)),
+        })
+        .returning({ id: applications.id });
+
+      if (meeraApp) {
+        await db.insert(interviews).values({
+          applicationId: meeraApp.id,
+          studentId: eceDemoStudent.studentId,
+          driveId: drive2027Ti.id,
+          roundNumber: 1,
+          roundTitle: 'Analog & CMOS Layout Fundamentals',
+          scheduledAt: new Date(Date.UTC(2026, 11, 10, 14, 0)),
+          durationMinutes: 45,
+          mode: 'virtual',
+          locationOrLink: `https://demo.placify.local/meet/kletech-ti-${meeraApp.id}`,
+          interviewerName: 'Vikram Nair (TI Analog & Layout Panel)',
+          status: 'scheduled',
+          notes: 'Focus on Elmore delay, setup/hold slack recovery, and common-centroid layout matching.',
+          createdByUserId: officerUser.id,
+        });
+      }
+    }
+  }
+
+  // 11. Active 4-phase Placement Roadmaps per demo student (skipped in Vitest so roadmap generation tests start clean)
+  const isTestRuntime = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+  if (!isTestRuntime && cseDemoStudent && officerUser) {
+    const hasStudentRoadmap = async (studentId: number): Promise<boolean> => {
+      const res = await db.execute<{ cnt: number }>(sql`
+        SELECT count(*)::int AS cnt FROM roadmaps WHERE student_id = ${studentId}
+      `);
+      return Number(res.rows[0]?.cnt ?? 0) > 0;
+    };
+      const seedDemoRoadmap = async (spec: {
+        studentId: number;
+        targetLabel: string;
+        targetRole: 'backend_swe' | 'embedded_core';
+        practiceLevel: 'beginner' | 'intermediate' | 'interview_ready';
+        hoursPerWeek: number;
+        targetDriveId: number | null;
+        profileSnapshotSummary: string;
+        summary: string;
+        milestones: Array<{
+          phase: 'foundations' | 'build' | 'prove' | 'apply';
+          title: string;
+          description: string;
+          effortHours: number;
+          daysFromNow: number;
+          status: 'not_started' | 'in_progress' | 'done' | 'blocked';
+          topic: string;
+          sourceType: 'skill_gap' | 'drive_requirement' | 'feedback_tag' | 'event';
+          sourceLabel: string;
+          tasks: Array<{ text: string; done: boolean }>;
+          evidence?: {
+            kind: 'link' | 'certificate' | 'note';
+            urlOrText: string;
+            trust: 'self_claimed' | 'pending_verification' | 'verified';
+            note?: string;
+          };
+        }>;
+      }) => {
+        const [rm] = await db
+          .insert(roadmaps)
+          .values({
+            studentId: spec.studentId,
+            targetLabel: spec.targetLabel,
+            targetRole: spec.targetRole,
+            practiceLevel: spec.practiceLevel,
+            profileSnapshotSummary: spec.profileSnapshotSummary,
+            targetDriveId: spec.targetDriveId,
+            hoursPerWeek: spec.hoursPerWeek,
+            status: 'active',
+          })
+          .returning();
+        if (!rm) return;
+
+        const [ver] = await db
+          .insert(roadmapVersions)
+          .values({
+            roadmapId: rm.id,
+            version: 1,
+            generatedBy: 'rules',
+            summary: spec.summary,
+          })
+          .returning();
+        if (!ver) return;
+
+        for (let idx = 0; idx < spec.milestones.length; idx += 1) {
+          const m = spec.milestones[idx]!;
+          const dueDate = new Date(Date.now() + m.daysFromNow * 24 * 60 * 60 * 1000);
+          const [insertedMs] = await db
+            .insert(milestones)
+            .values({
+              roadmapVersionId: ver.id,
+              phase: m.phase,
+              title: m.title,
+              description: m.description,
+              effortHours: m.effortHours,
+              dueDate,
+              status: m.status,
+              completedAt: m.status === 'done' ? new Date(Date.UTC(2026, 10, 18, 12, 0)) : null,
+              position: idx + 1,
+            })
+            .returning();
+          if (!insertedMs) continue;
+
+          await db.insert(milestoneTasks).values(
+            m.tasks.map((t) => ({
+              milestoneId: insertedMs.id,
+              text: t.text,
+              done: t.done,
+              completedAt: t.done ? new Date(Date.UTC(2026, 10, 17, 15, 0)) : null,
+            })),
+          );
+
+          await db.insert(milestoneSources).values({
+            milestoneId: insertedMs.id,
+            sourceType: m.sourceType,
+            sourceRef: `demo:${m.phase}:${idx + 1}`,
+            label: m.sourceLabel,
+          });
+
+          const resources = resolveCuratedYoutubeResourcesForTopic({
+            topic: m.topic,
+            targetRole: spec.targetRole,
+            practiceLevel: spec.practiceLevel,
+            maxResults: 2,
+          });
+          if (resources.length > 0) {
+            await db.insert(milestoneResources).values(
+              resources.map((r) => ({
+                milestoneId: insertedMs.id,
+                title: r.title,
+                channelName: r.channelName,
+                url: r.url,
+                resourceType: r.resourceType,
+                reviewHighlight: r.reviewHighlight,
+                origin: r.origin,
+              })),
+            );
+          }
+
+          if (m.evidence) {
+            await db.insert(milestoneEvidence).values({
+              milestoneId: insertedMs.id,
+              kind: m.evidence.kind,
+              urlOrText: m.evidence.urlOrText,
+              trust: m.evidence.trust,
+              verifiedByUserId: m.evidence.trust === 'verified' ? officerUser.id : null,
+              verifiedByName: m.evidence.trust === 'verified' ? officerUser.fullName : null,
+              verificationNote: m.evidence.note ?? null,
+              verifiedAt:
+                m.evidence.trust === 'verified' ? new Date(Date.UTC(2026, 10, 18, 14, 0)) : null,
+            });
+          }
+
+          if (m.status === 'done' || m.evidence) {
+            await db.insert(roadmapActivityLogs).values({
+              roadmapId: rm.id,
+              milestoneId: insertedMs.id,
+              milestoneTitle: insertedMs.title,
+              eventType: m.evidence ? 'proof_added' : 'milestone_completed',
+              summary: m.evidence
+                ? `Submitted ${m.evidence.kind} proof for "${insertedMs.title}" (${m.evidence.trust.replace(/_/g, ' ')}).`
+                : `Completed milestone "${insertedMs.title}".`,
+            });
+          }
+        }
+      };
+
+      if (!(await hasStudentRoadmap(cseDemoStudent.studentId))) {
+        await seedDemoRoadmap({
+          studentId: cseDemoStudent.studentId,
+          targetLabel: 'Infosys Specialist Programmer - L1',
+        targetRole: 'backend_swe',
+        practiceLevel: 'interview_ready',
+        hoursPerWeek: 12,
+        targetDriveId: drive2027InfosysSp?.id ?? null,
+        profileSnapshotSummary: 'CSE · 8.85 CGPA · 0 Backlogs · Released Feedback: System Design, SQL Indexing',
+        summary:
+          '4-phase prep timeline aligned to Infosys SP Round 2 and released Applied Materials feedback tags.',
+        milestones: [
+          {
+            phase: 'foundations',
+            title: 'Master DSA Graph & Dynamic Programming Patterns',
+            description:
+              'Lock down sliding window, topological sort, and DAG DP recurrences required for Specialist Programmer timed coding.',
+            effortHours: 14,
+            daysFromNow: 7,
+            status: 'done',
+            topic: 'dsa algorithms problem solving',
+            sourceType: 'drive_requirement',
+            sourceLabel: 'Infosys SP Round 1 & 2 Coding Rubric',
+            tasks: [
+              { text: 'Solve 12 timed graph & topological sort problems', done: true },
+              { text: 'Document time/space trade-off notes for DP patterns', done: true },
+            ],
+            evidence: {
+              kind: 'link',
+              urlOrText: 'https://demo.placify.local/proofs/syn27cse001-dsa-sheet',
+              trust: 'verified',
+              note: 'Verified against KLE Tech VIKAS timed coding leaderboard.',
+            },
+          },
+          {
+            phase: 'build',
+            title: 'Close SQL Indexing & EXPLAIN ANALYZE Gap',
+            description:
+              'Turn Applied Materials Round 2 feedback into fluent PostgreSQL B-Tree, composite index, and query plan explanations.',
+            effortHours: 10,
+            daysFromNow: 12,
+            status: 'in_progress',
+            topic: 'postgresql sql dbms database indexing',
+            sourceType: 'feedback_tag',
+            sourceLabel: 'Feedback Tag · SQL Indexing',
+            tasks: [
+              { text: 'Benchmark composite vs single-column B-Tree indexes on 100k rows', done: true },
+              { text: 'Write MVCC isolation anomaly cheat-sheet', done: false },
+            ],
+            evidence: {
+              kind: 'link',
+              urlOrText: 'https://demo.placify.local/proofs/syn27cse001-pg-explain-notes',
+              trust: 'pending_verification',
+            },
+          },
+          {
+            phase: 'prove',
+            title: 'System Design HLD — Distributed Caching & Telemetry',
+            description:
+              'Complete architecture ADR for rate limiting, Redis cache invalidation, and telemetry ingestion from capstone project.',
+            effortHours: 12,
+            daysFromNow: 18,
+            status: 'in_progress',
+            topic: 'system design distributed systems redis caching',
+            sourceType: 'feedback_tag',
+            sourceLabel: 'Feedback Tag · System Design',
+            tasks: [
+              { text: 'Draft cache-aside vs write-through failure recovery diagram', done: false },
+              { text: 'Record 10-minute architecture walkthrough with faculty mentor', done: false },
+            ],
+          },
+          {
+            phase: 'apply',
+            title: 'Infosys SP Round 2 Mock & Behavioral Readiness',
+            description:
+              'Run two timed 60-minute panels covering STAR project stories, SQL query plans, and clean API concurrency.',
+            effortHours: 6,
+            daysFromNow: 22,
+            status: 'not_started',
+            topic: 'interview behavioral resume mock',
+            sourceType: 'event',
+            sourceLabel: 'Confirmed Interview · Infosys SP Round 2',
+              tasks: [
+                { text: 'Refine 4 STAR impact stories from CTIE hackathon', done: false },
+                { text: 'Complete mock Round 2 interview before Dec 8 slot', done: false },
+              ],
+            },
+          ],
+        });
+      }
+
+      if (eceDemoStudent && !(await hasStudentRoadmap(eceDemoStudent.studentId))) {
+        await seedDemoRoadmap({
+          studentId: eceDemoStudent.studentId,
+          targetLabel: 'Texas Instruments — Layout & Analog Intern',
+          targetRole: 'embedded_core',
+          practiceLevel: 'intermediate',
+          hoursPerWeek: 10,
+          targetDriveId: drive2027Ti?.id ?? null,
+          profileSnapshotSummary: 'ECE · 8.42 CGPA · 0 Backlogs · Verified VLSI Timing Analyzer Lab',
+          summary: 'Silicon layout verification, CMOS matching, and bare-metal C preparation for ECE core drives.',
+          milestones: [
+            {
+              phase: 'foundations',
+              title: 'CMOS Stick Diagrams & Common-Centroid Matching',
+              description: 'Revise parasitic capacitance, DRC/LVS intuition, and analog matching rules for TI Layout panels.',
+              effortHours: 12,
+              daysFromNow: 8,
+              status: 'done',
+              topic: 'embedded operating systems computer networks',
+              sourceType: 'drive_requirement',
+              sourceLabel: 'Texas Instruments Layout Intern',
+              tasks: [
+                { text: 'Practice 8 standard cell & differential pair layout sketches', done: true },
+                { text: 'Solve Elmore RC delay numericals', done: true },
+              ],
+              evidence: {
+                kind: 'certificate',
+                urlOrText: 'IEEE-KLETU-SB-2026-077 Verilog & VLSI Bootcamp Lead Certificate',
+                trust: 'pending_verification',
+              },
+            },
+            {
+              phase: 'build',
+              title: 'Static Timing Analysis & Setup/Hold Fixing',
+              description: 'Document clock skew trade-offs, buffer insertion, and 2-FF CDC synchronizers.',
+              effortHours: 10,
+              daysFromNow: 15,
+              status: 'in_progress',
+              topic: 'c++ embedded operating systems',
+              sourceType: 'skill_gap',
+              sourceLabel: 'Skill Gap · STA Verification',
+              tasks: [
+                { text: 'Verify slack equations under OCV derating', done: false },
+              ],
+            },
+            {
+              phase: 'prove',
+              title: 'Publish VLSI Timing Analyzer Benchmark Brief',
+              description: 'Attach waveform screenshots and synthesis report to KLE Tech portfolio.',
+              effortHours: 6,
+              daysFromNow: 20,
+              status: 'not_started',
+              topic: 'interview resume behavioral',
+              sourceType: 'event',
+              sourceLabel: 'Scheduled TI Round 1 Panel',
+              tasks: [
+                { text: 'Prepare 3-minute project schematic walkthrough', done: false },
+              ],
+            },
+          ],
+        });
+      }
+
+      if (mecDemoStudent && !(await hasStudentRoadmap(mecDemoStudent.studentId))) {
+        await seedDemoRoadmap({
+          studentId: mecDemoStudent.studentId,
+          targetLabel: 'Core Mechanical & Automotive Mobility Readiness',
+          targetRole: 'embedded_core',
+          practiceLevel: 'beginner',
+          hoursPerWeek: 8,
+          targetDriveId: null,
+          profileSnapshotSummary: 'Mechanical · 7.55 CGPA · 1 Active Backlog · Ledger Verification Pending',
+          summary: 'Backlog clearance, registrar ledger reconciliation, and core CAD/FEA interview preparation.',
+          milestones: [
+            {
+              phase: 'foundations',
+              title: 'Clear Active Backlog & Resolve Academic Ledger Discrepancy',
+              description:
+                'Upload 6th-semester provisional grade card in Dossier and reconcile ERP backlog discrepancy with Mechanical coordinator.',
+              effortHours: 12,
+              daysFromNow: 6,
+              status: 'blocked',
+              topic: 'operating systems academic backlog fundamentals',
+              sourceType: 'event',
+              sourceLabel: 'Open ERP Discrepancy · 1 Active Backlog',
+              tasks: [
+                { text: 'Review discrepancy notice in Academic Dossier', done: true },
+                { text: 'Upload signed supplementary exam marksheet', done: false },
+              ],
+            },
+            {
+              phase: 'build',
+              title: 'GD&T Stack-Up & SAE BAJA Assembly Walkthrough',
+              description: 'Consolidate suspension kinematics CAD drawings and FEA boundary conditions for Bosch/TIEI panels.',
+              effortHours: 10,
+              daysFromNow: 16,
+              status: 'in_progress',
+              topic: 'c++ embedded systems',
+              sourceType: 'skill_gap',
+              sourceLabel: 'Core Mobility Interview Prep',
+              tasks: [
+                { text: 'Solve 10 tolerance stack-up problems', done: false },
+              ],
+            },
+          ],
+        });
+      }
+  }
+
+  // 12. Starter Mentor session & Governance/Studio showcase queues (only when tables are empty)
+  if (cseDemoStudent) {
+    const guidanceCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(guidanceSessions);
+    if ((guidanceCountRes[0]?.cnt ?? 0) === 0) {
+      const [session] = await db
+        .insert(guidanceSessions)
+        .values({
+          ownerUserId: cseDemoStudent.userId,
+          studentId: cseDemoStudent.studentId,
+          driveId: drive2027InfosysSp?.id ?? null,
+          title: 'Infosys SP Round 2 & SQL Indexing Prep Plan',
+          focusMode: 'gap_analysis',
+          model: 'gemini-4-hydrogen',
+        })
+        .returning({ id: guidanceSessions.id });
+
+      if (session) {
+        await db.insert(guidanceMessages).values([
+          {
+            sessionId: session.id,
+            role: 'user',
+            content:
+              'I cleared the online assessment for Infosys Specialist Programmer and received feedback tags on System Design and SQL Indexing from Applied Materials. How should I focus my next 7 days?',
+          },
+          {
+            sessionId: session.id,
+            role: 'assistant',
+            content:
+              'With 8.85 CGPA and a verified CTIE prototype, prioritize three high-leverage drills: (1) PostgreSQL composite B-Tree index ordering and EXPLAIN ANALYZE buffers, (2) Redis cache-aside vs TTL invalidation around your Distributed Telemetry Collector project, and (3) two timed 45-minute Graph DP + Greedy interval walkthroughs.',
+          },
+        ]);
+      }
+    }
+  }
+
+  // Governance queues: pending faculty/recruiter approval, non-colliding waiver, privacy erasure request, UX feedback, and audit log starter
+  const pendingApprovalRes = await db.execute<{ cnt: number }>(sql`
+    SELECT count(*)::int AS cnt FROM users WHERE account_status = 'pending_approval'
+  `);
+  if (Number(pendingApprovalRes.rows[0]?.cnt ?? 0) === 0) {
+    const pendingPassHash = await hashPassword('PendingDemo@2027');
+    const [pendingFaculty] = await db
+      .insert(users)
+      .values({
+        uid: 'placify-demo-pending-faculty',
+        email: 'deepak.patil@demo.placify.local',
+        fullName: 'Dr. Deepak Patil',
+        passwordHash: pendingPassHash,
+        role: 'staff',
+        accountStatus: 'pending_approval',
+        assignedDepartment: 'ECE',
+        staffTitle: 'ECE Faculty Placement Coordinator (Pending)',
+        avatarUrl: '/src/assets/images/avatar_officer_tejas_1795781837359.jpg',
+      })
+      .returning({ id: users.id });
+
+    const [pendingRecruiter] = await db
+      .insert(users)
+      .values({
+        uid: 'placify-demo-pending-recruiter',
+        email: 'anjali.verma@demo.placify.local',
+        fullName: 'Anjali Verma',
+        passwordHash: pendingPassHash,
+        role: 'recruiter',
+        accountStatus: 'pending_approval',
+        staffTitle: 'University Talent Partner — Bosch',
+        avatarUrl: '/src/assets/images/avatar_recruiter_lead_1795767683511.jpg',
+      })
+      .returning({ id: users.id });
+
+    if (pendingRecruiter) {
+      await db.insert(recruiterProfiles).values({
+        userId: pendingRecruiter.id,
+        companyId: companyIdByName.get('Bosch') ?? null,
+        companyName: 'Bosch',
+        designation: 'Early Careers Talent Partner',
+        phone: '+91-80-6752-2027',
+      });
+    }
+
+    void pendingFaculty;
+  }
+
+  const reservedRolls = new Set(['SYN27CSE001', 'SYN27ECE002', 'SYN27MEC003']);
+  const waiverCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(studentPolicyWaivers);
+  if ((waiverCountRes[0]?.cnt ?? 0) === 0 && adminUser) {
+    const nonReserved2027 = batch2027Students.filter((s) => !reservedRolls.has(s.rollNumber));
+    const waiverCandidate = nonReserved2027[5] ?? nonReserved2027[1];
+    if (waiverCandidate) {
+      await db.insert(studentPolicyWaivers).values({
+        studentId: waiverCandidate.studentId,
+        extraApplicationsAllowed: 2,
+        allowUpgradeBypass: false,
+        reason: 'National hackathon finalist granted +2 parallel drive slots under KLE Tech T&P discretionary clause.',
+        grantedByUserId: adminUser.id,
+        grantedByName: adminUser.fullName,
+        isActive: true,
+      });
+    }
+  }
+
+  const deletionCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(deletionRequests);
+  if ((deletionCountRes[0]?.cnt ?? 0) === 0) {
+    const alumniCandidate =
+      allStudents.find((s) => s.graduationYear <= 2024 && !reservedRolls.has(s.rollNumber)) ??
+      allStudents.find((s) => !reservedRolls.has(s.rollNumber));
+    if (alumniCandidate) {
+      await db.insert(deletionRequests).values({
+        userId: alumniCandidate.userId,
+        reason:
+          'Completed full-time onboarding post-graduation; requesting personal mobile & portfolio attachment purge under DPDP Act.',
+        status: 'pending',
+      });
+    }
+  }
+
+  const feedbackCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(uxFeedback);
+  if ((feedbackCountRes[0]?.cnt ?? 0) === 0 && cseDemoStudent && officerUser) {
+    const nehaRecruiter = await db
+      .select({ id: users.id, fullName: users.fullName })
+      .from(users)
+      .where(eq(users.email, 'neha.sharma@demo.placify.local'))
+      .limit(1);
+
+    await db.insert(uxFeedback).values([
+      {
+        userId: cseDemoStudent.userId,
+        userName: cseDemoStudent.fullName,
+        userRole: 'student',
+        routePath: '/roadmap',
+        category: 'feature_request',
+        message: 'Direct click-through from released interview feedback tags into the matching Build phase milestone saves manual searching.',
+        status: 'shipped',
+        adminNotes: 'Implemented deep-linking between released scorecard tags and Roadmap phase filters.',
+      },
+      {
+        userId: nehaRecruiter[0]?.id ?? officerUser.id,
+        userName: nehaRecruiter[0]?.fullName ?? officerUser.fullName,
+        userRole: nehaRecruiter[0] ? 'recruiter' : 'staff',
+        routePath: '/talent',
+        category: 'ux_improvement',
+        message: 'Adding one-click unplaced and upgrade-eligible badge toggles directly in the Talent Directory speeds up campus shortlisting.',
+        status: 'planned',
+        adminNotes: 'Included in Q4 recruiter shortlisting ergonomics sprint.',
+      },
+      {
+        userId: officerUser.id,
+        userName: officerUser.fullName,
+        userRole: 'staff',
+        routePath: '/verifications',
+        category: 'ux_improvement',
+        message: 'Quick cross-navigation between Cohort Readiness gaps and Milestone Proofs helps coordinators clear verification queues before HR sign-off.',
+        status: 'open',
+      },
+    ]);
+  }
+
+  const auditCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(auditLogs);
+  if (((auditCountRes[0]?.cnt ?? 0) === 0 || (!isTestRuntime && (auditCountRes[0]?.cnt ?? 0) < 3)) && adminUser && officerUser) {
+    await db.insert(auditLogs).values([
+      {
+        actorUserId: adminUser.id,
+        actorName: adminUser.fullName,
+        actorEmail: adminUser.email,
+        actorRole: 'admin',
+        actorDepartment: adminUser.assignedDepartment,
+        action: 'PLACEMENT_POLICY_INITIALIZED',
+        entityType: 'placement_policy',
+        entityId: '1',
+        summary: 'Configured KLE Tech Batch 2027 tiers: Standard <= ₹9.99L, Dream >= ₹10.00L, Super Dream >= ₹20.00L, max 5 active applications.',
+      },
+      {
+        actorUserId: officerUser.id,
+        actorName: officerUser.fullName,
+        actorEmail: officerUser.email,
+        actorRole: 'staff',
+        actorDepartment: officerUser.assignedDepartment,
+        action: 'COLLEGE_LEDGER_SYNCED',
+        entityType: 'verification_sync_run',
+        entityId: '1',
+        summary: 'Completed Batch 2027 Mock ERP institutional ledger sync against KLE Technological University academic records.',
+      },
+      {
+        actorUserId: adminUser.id,
+        actorName: adminUser.fullName,
+        actorEmail: adminUser.email,
+        actorRole: 'admin',
+        actorDepartment: adminUser.assignedDepartment,
+        action: 'ANNOUNCEMENT_PUBLISHED',
+        entityType: 'announcement',
+        entityId: '1',
+        summary: 'Published Batch 2027 Infosys & Texas Instruments campus drive notices to eligible student cohorts.',
+      },
+    ]);
   }
 }

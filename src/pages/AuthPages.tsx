@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound, LogIn, ShieldCheck, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   CAMPUS_DEPARTMENTS,
@@ -14,7 +14,7 @@ import { usePlatform } from '../contexts/PlatformContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import { isFirebaseConfigured } from '../lib/firebase.ts';
 import { parseStudentUsn } from '../lib/usn.ts';
-import { ROLE_LABELS, useToast } from '../components/composites/index.ts';
+import { ROLE_LABELS, UserRoleBadge, useToast } from '../components/composites/index.ts';
 import {
   Alert,
   Button,
@@ -27,61 +27,125 @@ import {
 } from '../components/primitives/index.ts';
 import { AuthLoginTemplate, AuthRegisterTemplate } from '../components/templates/index.ts';
 
+type DirectoryCategory = 'all' | 'student' | 'recruiter' | 'staff_admin';
+
 interface CampusAccountPreset {
   label: string;
+  role: UserRole;
+  category: Exclude<DirectoryCategory, 'all'>;
   roleLabel: string;
+  scopeSummary: string;
+  showcaseHighlight: string;
   email: string;
   password: string;
 }
 
+const DIRECTORY_FILTERS: ReadonlyArray<{ id: DirectoryCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'student', label: 'Students' },
+  { id: 'recruiter', label: 'Recruiters' },
+  { id: 'staff_admin', label: 'Officers & Admin' },
+];
+
 const CAMPUS_ACCOUNT_PRESETS: readonly CampusAccountPreset[] = [
   {
     label: 'Aarav Deshmukh',
+    role: 'student',
+    category: 'student',
     roleLabel: 'Student · SYN27CSE001 (CSE)',
+    scopeSummary: 'CSE · Batch 2027 · 8.85 CGPA · 0 Backlogs',
+    showcaseHighlight:
+      'Active Infosys SP Round 2 interview, released feedback tags, 4-phase prep roadmap & verified CTIE dossier.',
     email: 'aarav.deshmukh@demo.placify.local',
     password: 'Student@2027',
   },
   {
-    label: 'Neha Sharma',
-    roleLabel: 'Recruiter · Infosys',
-    email: 'neha.sharma@demo.placify.local',
-    password: 'Infosys@2027',
-  },
-  {
-    label: 'Kavita Hegde',
-    roleLabel: 'Training & Placement Officer',
-    email: 'kavita.hegde@demo.placify.local',
-    password: 'Officer@2027',
-  },
-  {
-    label: 'Prof. Suresh Kamath',
-    roleLabel: 'Faculty Placement Officer (CSE)',
-    email: 'suresh.kamath@demo.placify.local',
-    password: 'Coordinator@2027',
-  },
-  {
-    label: 'Dr. Arvind Deshpande',
-    roleLabel: 'Placement Officer · Admin',
-    email: 'arvind.deshpande@demo.placify.local',
-    password: 'Admin@2027',
-  },
-  {
-    label: 'Vikram Nair',
-    roleLabel: 'Recruiter · Texas Instruments',
-    email: 'vikram.nair@demo.placify.local',
-    password: 'Texas@2027',
-  },
-  {
     label: 'Meera Kulkarni',
+    role: 'student',
+    category: 'student',
     roleLabel: 'Student · SYN27ECE002 (ECE)',
+    scopeSummary: 'ECE · Batch 2027 · 8.42 CGPA · 0 Backlogs',
+    showcaseHighlight:
+      'Shortlisted for Texas Instruments Layout Intern, verified VLSI project & active Embedded Systems roadmap.',
     email: 'meera.kulkarni@demo.placify.local',
     password: 'Student@2027',
   },
   {
     label: 'Rohan Joshi',
+    role: 'student',
+    category: 'student',
     roleLabel: 'Student · SYN27MEC003 (Mech · 1 Backlog)',
+    scopeSummary: 'Mechanical · Batch 2027 · 7.55 CGPA · 1 Backlog',
+    showcaseHighlight:
+      'Demonstrates backlog eligibility gating, open ERP ledger discrepancy & Mechanical prep roadmap.',
     email: 'rohan.joshi@demo.placify.local',
     password: 'Student@2027',
+  },
+  {
+    label: 'Neha Sharma',
+    role: 'recruiter',
+    category: 'recruiter',
+    roleLabel: 'Recruiter · Infosys',
+    scopeSummary: 'Company Scope: Infosys (3.6 / 7.0 / 11.0 LPA drives)',
+    showcaseHighlight:
+      'Screen opted-in talent, manage Round 2 SP interviews, scorecards, direct invites & hiring funnel.',
+    email: 'neha.sharma@demo.placify.local',
+    password: 'Infosys@2027',
+  },
+  {
+    label: 'Vikram Nair',
+    role: 'recruiter',
+    category: 'recruiter',
+    roleLabel: 'Recruiter · Texas Instruments',
+    scopeSummary: 'Company Scope: Texas Instruments (Analog & Layout)',
+    showcaseHighlight:
+      'Review shortlisted ECE/EEE interns, schedule panels, release rubric feedback & inspect company analytics.',
+    email: 'vikram.nair@demo.placify.local',
+    password: 'Texas@2027',
+  },
+  {
+    label: 'Kavita Hegde',
+    role: 'staff',
+    category: 'staff_admin',
+    roleLabel: 'Training & Placement Officer',
+    scopeSummary: 'All B.E. Departments · Campus Outreach & Roster Sign-Off',
+    showcaseHighlight:
+      'Corporate outreach CRM, ERP ledger sync, milestone proof queue, HR shortlist lock & cohort readiness.',
+    email: 'kavita.hegde@demo.placify.local',
+    password: 'Officer@2027',
+  },
+  {
+    label: 'Prof. Suresh Kamath',
+    role: 'staff',
+    category: 'staff_admin',
+    roleLabel: 'Faculty Placement Officer (CSE)',
+    scopeSummary: 'Scoped Dept: CSE · Portfolio & Ledger Verifier',
+    showcaseHighlight:
+      'Department-scoped verification desk for CSE resumes, CTIE/VIKAS proofs, discrepancies & readiness.',
+    email: 'suresh.kamath@demo.placify.local',
+    password: 'Coordinator@2027',
+  },
+  {
+    label: 'Dr. Pramod Bhat',
+    role: 'staff',
+    category: 'staff_admin',
+    roleLabel: 'Placement Coordinator · Campus Operations',
+    scopeSummary: 'All Departments · SAP Outreach & Technical Track Verifier',
+    showcaseHighlight:
+      'Monitor SAP outreach, review cross-branch milestone proofs & coordinate cohort verification queues.',
+    email: 'pramod.bhat@demo.placify.local',
+    password: 'Faculty@2027',
+  },
+  {
+    label: 'Dr. Arvind Deshpande',
+    role: 'admin',
+    category: 'staff_admin',
+    roleLabel: 'Placement Officer · Admin',
+    scopeSummary: 'University-Wide Governance · Policy, Approvals & Studio',
+    showcaseHighlight:
+      'Approve pending staff/recruiters, configure Dream tiers & waivers, triage UX feedback & audit logs.',
+    email: 'arvind.deshpande@demo.placify.local',
+    password: 'Admin@2027',
   },
 ];
 
@@ -90,11 +154,14 @@ export function LoginPage() {
     useAuth();
   const navigate = useNavigate();
   const { announce } = useLiveAnnouncer();
+  const authCardRef = useRef<HTMLDivElement | null>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState(false);
+  const [directoryCategory, setDirectoryCategory] = useState<DirectoryCategory>('all');
+  const [signingInEmail, setSigningInEmail] = useState<string | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ['health-auth'],
@@ -146,205 +213,326 @@ export function LoginPage() {
     setEmail(preset.email);
     setPassword(preset.password);
     announce(`Filled credentials for ${preset.label}. Submit Sign In to authenticate.`);
+    if (typeof authCardRef.current?.scrollIntoView === 'function') {
+      authCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   };
+
+  const handleInstantLogin = async (preset: CampusAccountPreset): Promise<void> => {
+    clearError();
+    setValidationError(null);
+    setEmail(preset.email);
+    setPassword(preset.password);
+    setSigningInEmail(preset.email);
+    try {
+      const ok = await loginWithPassword(preset.email, preset.password);
+      if (ok) {
+        announce(`Signed in as ${preset.label}. Redirecting to workspace.`);
+        navigate('/');
+      }
+    } finally {
+      setSigningInEmail(null);
+    }
+  };
+
+  const filteredPresets =
+    directoryCategory === 'all'
+      ? CAMPUS_ACCOUNT_PRESETS
+      : CAMPUS_ACCOUNT_PRESETS.filter((p) => p.category === directoryCategory);
 
   const activeError = validationError ?? error;
 
   return (
     <AuthLoginTemplate
       heroImage={
-        <div className="flex h-full flex-col justify-between gap-6">
-          <div className="space-y-4">
+        <div className="flex h-full flex-col justify-between gap-4">
+          <div className="space-y-3.5">
             {!bannerError ? (
-              <div className="overflow-hidden rounded-[20px] border border-[var(--border-strong)] bg-[#040a18] shadow-[0_14px_34px_rgba(5,9,20,0.28)]">
+              <div className="overflow-hidden rounded-[18px] border border-[var(--border-strong)] bg-[#040a18] shadow-[0_12px_28px_rgba(5,9,20,0.24)]">
                 <img
                   src="/assets/aistudio/image_0b45e7f0.png"
                   alt="Placify — Plan, Verify, Get Placed"
                   decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setBannerError(true)}
-                  className="aspect-[16/9] w-full object-cover"
+                  className="aspect-[16/9] max-h-[245px] w-full object-contain bg-[#040a18]"
                 />
               </div>
             ) : (
-              <div className="flex aspect-[16/9] w-full items-center justify-center rounded-[20px] border border-[var(--border-strong)] bg-[#040a18] p-6">
+              <div className="flex h-[220px] w-full items-center justify-center rounded-[18px] border border-[var(--border-strong)] bg-[#040a18] p-6">
                 <PlacifyLogo size="lg" campusEdition />
               </div>
             )}
 
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--primary)]">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--primary)]">
                 KLE Technological University · Vidyanagar, Hubballi
               </p>
-              <h2 className="font-display text-3xl font-bold tracking-tight text-[var(--foreground)]">
+              <h2 className="font-display text-2xl xl:text-3xl font-bold tracking-tight text-[var(--foreground)]">
                 Placify <span className="grad">Placement Command</span>
               </h2>
-              <p className="text-sm text-[var(--muted-foreground)] max-w-[46ch]">
+              <p className="text-sm leading-relaxed text-[var(--muted-foreground)] max-w-[58ch]">
                 Grounded in verified 2019–2027 KLE Tech placement disclosures — uniting 84 campus drives, 3,740 tracked selections, NIRF UG-4 ₹7.00 LPA median benchmarks, and VIKAS readiness workflows.
               </p>
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5 pt-1">
             <div className="grid grid-cols-3 gap-2.5 text-xs">
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-sm font-bold text-[var(--foreground)] tabular-nums">
+                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
                   ₹7.00L
                 </p>
                 <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">NIRF Median CTC</p>
               </div>
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-sm font-bold text-[var(--foreground)] tabular-nums">
+                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
                   ₹46.38L
                 </p>
                 <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">Peak Campus Offer</p>
               </div>
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-sm font-bold text-[var(--foreground)] tabular-nums">
+                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
                   84 Drives
                 </p>
                 <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">48 Partner Firms</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-4 text-xs">
+            <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-3 text-xs">
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">Synthetic Cohort</p>
-                <p className="text-[11px] text-[var(--muted-foreground)]">@demo.placify.local Sign-In</p>
+                <p className="font-semibold text-[var(--foreground)]">Eligibility &amp; VIKAS</p>
+                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+                  CGPA &amp; 10-branch skill ladder
+                </p>
               </div>
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">VIKAS &amp; Ladder</p>
-                <p className="text-[11px] text-[var(--muted-foreground)]">10 B.E. Branches</p>
+                <p className="font-semibold text-[var(--foreground)]">Live Interview Desk</p>
+                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+                  Rounds, scorecards &amp; invites
+                </p>
               </div>
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">Public Provenance</p>
-                <p className="text-[11px] text-[var(--muted-foreground)]">2019–2027 Archive</p>
+                <p className="font-semibold text-[var(--foreground)]">Verified Ledger</p>
+                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
+                  2019–2027 audit &amp; offers
+                </p>
               </div>
             </div>
           </div>
         </div>
       }
       cardContent={
-        <div className="space-y-5">
-          <div className="space-y-3">
-            <PlacifyLogo size="lg" campusEdition />
-            <div>
-              <Heading level={1}>
-                Sign in to <span className="grad">Placify</span>
-              </Heading>
-              <Text muted className="mt-1">
-                Students sign in with synthetic USN or @demo.placify.local mail (e.g. SYN27CSE001). Placement officers &amp; recruiters use their @demo.placify.local email.
-              </Text>
+        <div ref={authCardRef} className="flex h-full flex-col justify-between gap-4">
+          <div className="space-y-4">
+            <div className="space-y-2.5">
+              <PlacifyLogo size="md" campusEdition />
+              <div>
+                <Heading level={1}>
+                  Sign in to <span className="grad">Placify</span>
+                </Heading>
+                <Text muted className="mt-1 text-sm">
+                  Use your synthetic USN (e.g. SYN27CSE001) or @demo.placify.local credentials, or pick any curated role below.
+                </Text>
+              </div>
             </div>
-          </div>
 
-          {user && (
-            <Alert
-              tone="info"
-              title={`Active session: ${user.fullName} (${ROLE_LABELS[user.role]})`}
-              description="Continue to your dashboard or sign out before logging into another account."
-              action={
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="primary" onClick={() => navigate('/')}>
-                    Open Dashboard
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void logout()}>
-                    Sign Out
-                  </Button>
-                </div>
-              }
-            />
-          )}
+            {user && (
+              <Alert
+                tone="info"
+                title={`Active session: ${user.fullName} (${ROLE_LABELS[user.role]})`}
+                description="Continue to your dashboard or sign out before logging into another account."
+                action={
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="primary" onClick={() => navigate('/')}>
+                      Open Dashboard
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => void logout()}>
+                      Sign Out
+                    </Button>
+                  </div>
+                }
+              />
+            )}
 
-          {activeError && (
-            <Alert tone="error" title="Authentication failed" description={activeError} />
-          )}
+            {activeError && (
+              <Alert tone="error" title="Authentication failed" description={activeError} />
+            )}
 
-          <form onSubmit={(e) => void handlePasswordSubmit(e)} className="space-y-4" noValidate>
-            <Input
-              label="Synthetic USN or Email"
-              type="text"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="SYN27CSE001 or aarav.deshmukh@demo.placify.local"
-              hint={
-                parsedLoginUsn
-                  ? `Resolved USN ${parsedLoginUsn.usn} · ${parsedLoginUsn.department ?? parsedLoginUsn.branchCode} · Batch ${parsedLoginUsn.graduationYear} (${parsedLoginUsn.email})`
-                  : 'Accepts bare USN (SYN27CSE001) or @demo.placify.local officer/recruiter email.'
-              }
-            />
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your account password"
-            />
+            <form onSubmit={(e) => void handlePasswordSubmit(e)} className="space-y-3.5" noValidate>
+              <Input
+                label="Synthetic USN or Email"
+                type="text"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="SYN27CSE001 or aarav.deshmukh@demo.placify.local"
+                hint={
+                  parsedLoginUsn
+                    ? `Resolved USN ${parsedLoginUsn.usn} · ${parsedLoginUsn.department ?? parsedLoginUsn.branchCode} · Batch ${parsedLoginUsn.graduationYear} (${parsedLoginUsn.email})`
+                    : 'Accepts bare USN (SYN27CSE001) or @demo.placify.local officer/recruiter email.'
+                }
+              />
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your account password"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full"
+                isLoading={isSubmitting}
+                leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              >
+                Sign In with Password
+              </Button>
+            </form>
+
+            <Divider />
+
             <Button
-              type="submit"
-              variant="primary"
-              size="lg"
+              type="button"
+              variant="outline"
+              size="md"
               className="w-full"
               isLoading={isSubmitting}
-              leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+              disabled={!googleSignInAvailable}
+              disabledReason="Google Sign-In is disabled in local password-only mode"
+              leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => void handleGoogleLogin()}
             >
-              Sign In with Password
+              Continue with Google Sign-In
             </Button>
-          </form>
+          </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            className="w-full"
-            isLoading={isSubmitting}
-            disabled={!googleSignInAvailable}
-            disabledReason="Google Sign-In is disabled in local password-only mode"
-            leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => void handleGoogleLogin()}
-          >
-            Continue with Google Sign-In
-          </Button>
+          <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--muted-foreground)]">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
+              Per-User Password &amp; HMAC Session
+            </span>
+            <Link to="/register" className="font-semibold text-[var(--primary)] hover:underline">
+              Create account
+            </Link>
+          </div>
+        </div>
+      }
+      directorySection={
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2.5">
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--foreground)]">
+                  Directory Accounts (Click to Prefill Login Form)
+                </p>
+                <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                  {filteredPresets.length} accounts
+                </span>
+              </div>
+              <p className="text-xs text-[var(--muted-foreground)]">
+                Launch an instant one-click role session or prefill credentials into the sign-in panel above.
+              </p>
+            </div>
 
-          <Divider />
-
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-              Directory Accounts (Click to Prefill Login Form)
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {CAMPUS_ACCOUNT_PRESETS.map((preset) => (
-                <button
-                  key={preset.email}
-                  type="button"
-                  onClick={() => handleFillPreset(preset)}
-                  className="min-h-[44px] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-muted)] px-3 py-2.5 text-left transition-colors hover:border-[var(--primary)] hover:bg-[var(--accent-surface)]/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] cursor-pointer"
-                >
-                  <p className="text-xs font-semibold text-[var(--foreground)]">{preset.label}</p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">{preset.roleLabel}</p>
-                  <p className="mt-1 font-mono text-[10px] text-[var(--muted-foreground)] truncate">
-                    {preset.email}
-                  </p>
-                  <p className="font-mono text-[10px] text-[var(--primary)]">
-                    Pass: {preset.password}
-                  </p>
-                </button>
-              ))}
+            <div
+              role="tablist"
+              aria-label="Filter directory accounts by role"
+              className="flex flex-wrap gap-1.5"
+            >
+              {DIRECTORY_FILTERS.map((filter) => {
+                const isSelected = directoryCategory === filter.id;
+                const count =
+                  filter.id === 'all'
+                    ? CAMPUS_ACCOUNT_PRESETS.length
+                    : CAMPUS_ACCOUNT_PRESETS.filter((p) => p.category === filter.id).length;
+                return (
+                  <button
+                    key={filter.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setDirectoryCategory(filter.id)}
+                    className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-[var(--primary)] bg-[var(--accent-surface)] text-[var(--primary)]'
+                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                    }`}
+                  >
+                    {filter.label}{' '}
+                    <span className="font-mono tabular-nums text-[10px] opacity-80">({count})</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-1">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-              Per-User Password & HMAC Session
-            </span>
-            <Link to="/register" className="font-medium text-[var(--primary)] hover:underline">
-              Create account
-            </Link>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {filteredPresets.map((preset) => {
+              const isCardBusy = signingInEmail === preset.email;
+              return (
+                <div
+                  key={preset.email}
+                  onClick={() => handleFillPreset(preset)}
+                  className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-muted)] p-3.5 text-left transition-colors hover:border-[var(--primary)]/70 hover:bg-[var(--accent-surface)]/30 cursor-pointer"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[var(--foreground)]">
+                          {preset.label}
+                        </p>
+                        <p className="text-[11px] text-[var(--muted-foreground)]">
+                          {preset.roleLabel}
+                        </p>
+                      </div>
+                      <UserRoleBadge role={preset.role} />
+                    </div>
+                    <p className="font-mono text-[10px] tabular-nums text-[var(--foreground)]/85">
+                      {preset.scopeSummary}
+                    </p>
+                    <p className="text-[11px] leading-snug text-[var(--muted-foreground)]">
+                      {preset.showcaseHighlight}
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--muted-foreground)] truncate">
+                      {preset.email} · {preset.password}
+                    </p>
+                  </div>
+
+                  <div
+                    className="flex items-center gap-1.5 border-t border-[var(--border)] pt-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="flex-1"
+                      isLoading={isCardBusy}
+                      disabled={isSubmitting && !isCardBusy}
+                      leftIcon={<LogIn className="h-3.5 w-3.5" aria-hidden="true" />}
+                      onClick={() => void handleInstantLogin(preset)}
+                    >
+                      Sign In
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isSubmitting}
+                      onClick={() => handleFillPreset(preset)}
+                    >
+                      Prefill
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       }
