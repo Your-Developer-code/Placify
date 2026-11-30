@@ -959,48 +959,48 @@ export function ProfilePage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Department</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-[var(--border)] pt-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">Department</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
                     {profile.department}
-                  </p>
+                  </dd>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Current CGPA</p>
-                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--primary)]">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">Current CGPA</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--primary)]">
                     {profile.cgpa.toFixed(2)} / 10
-                  </p>
+                  </dd>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Active Backlogs</p>
-                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">Active Backlogs</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
                     {profile.activeBacklogs ?? 0}
-                  </p>
+                  </dd>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">10th Percentage</p>
-                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">10th Percentage</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
                     {profile.tenthPercentage !== null && profile.tenthPercentage !== undefined
                       ? `${profile.tenthPercentage}%`
                       : '—'}
-                  </p>
+                  </dd>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">12th / Diploma %</p>
-                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">12th / Diploma %</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
                     {profile.twelfthPercentage !== null && profile.twelfthPercentage !== undefined
                       ? `${profile.twelfthPercentage}%`
                       : '—'}
-                  </p>
+                  </dd>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Contact Phone</p>
-                  <p className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
+                <div>
+                  <dt className="text-xs text-[var(--muted-foreground)]">Contact Phone</dt>
+                  <dd className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
                     {profile.phone || 'Not added'}
-                  </p>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
                 <p className="text-xs font-semibold text-[var(--muted-foreground)]">Career Summary</p>
@@ -1087,10 +1087,10 @@ export function ProfilePage() {
                   >
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold uppercase tracking-wide text-[var(--foreground)]">
+                        <span className="font-semibold capitalize text-[var(--foreground)]">
                           {disc.fieldName.replace(/_/g, ' ')}
                         </span>
-                        <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                        <span className="font-mono text-xs text-[var(--muted-foreground)]">
                           {disc.reasonCode}
                         </span>
                         {disc.status === 'student_submitted_fix' && (
@@ -1453,7 +1453,7 @@ export function ProfilePage() {
                             Issued by {ach.issuer}
                           </p>
                           {(ach.affiliationBody || ach.credentialId) && (
-                            <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground)]">
+                            <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
                               {ach.affiliationBody ?? ''}
                               {ach.affiliationBody && ach.credentialId ? ' · ' : ''}
                               {ach.credentialId ? `ID: ${ach.credentialId}` : ''}

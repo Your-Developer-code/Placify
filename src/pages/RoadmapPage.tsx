@@ -1063,7 +1063,7 @@ export function RoadmapPage() {
                   {currentVersion.summary}
                 </p>
                 {profileBaselineLine && (
-                  <p className="truncate text-[11px] text-[var(--muted-foreground)] font-mono tabular-nums">
+                  <p className="truncate text-xs text-[var(--muted-foreground)] font-mono tabular-nums">
                     Tailored to your profile: {profileBaselineLine}
                   </p>
                 )}
@@ -1245,7 +1245,7 @@ export function RoadmapPage() {
                             <span className="text-xs font-semibold text-[var(--foreground)]">
                               {PHASE_LABELS[phase]}
                             </span>
-                            <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                            <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                               {doneCount}/{items.length} · {hours}h
                             </span>
                           </div>
@@ -1475,7 +1475,7 @@ export function RoadmapPage() {
                                           }
                                         />
                                         {task.done && task.completedAt && (
-                                          <span className="shrink-0 pl-6 text-[11px] font-mono tabular-nums text-[var(--muted-foreground)] sm:pl-2">
+                                          <span className="shrink-0 pl-6 text-xs font-mono tabular-nums text-[var(--muted-foreground)] sm:pl-2">
                                             Done {formatShortDateTime(task.completedAt)}
                                           </span>
                                         )}
@@ -1572,7 +1572,7 @@ export function RoadmapPage() {
                                                   />
                                                 </a>
                                               </div>
-                                              <p className="mt-0.5 text-[11px] font-medium text-[var(--muted-foreground)]">
+                                              <p className="mt-0.5 text-xs font-medium text-[var(--muted-foreground)]">
                                                 {video.channelName} ·{' '}
                                                 {video.origin === 'search_grounded'
                                                   ? 'Search Grounded'
@@ -1770,11 +1770,11 @@ export function RoadmapPage() {
                               <span className="font-medium text-[var(--foreground)]">
                                 {entry.summary}
                               </span>
-                              <span className="shrink-0 font-mono tabular-nums text-[11px] text-[var(--muted-foreground)]">
+                              <span className="shrink-0 font-mono tabular-nums text-xs text-[var(--muted-foreground)]">
                                 {formatShortDateTime(entry.timestamp)}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-[var(--primary)]">
+                            <p className="mt-0.5 text-xs text-[var(--primary)]">
                               {entry.title} →
                             </p>
                           </button>

@@ -119,3 +119,42 @@ export function formatCleanProfileBio(rawBio?: string | null): string {
   }
   return formatCleanNotes(trimmed);
 }
+
+export function formatCleanDriveDescription(
+  rawDescription?: string | null,
+  drive?: {
+    companyName?: string | null;
+    roleTitle?: string | null;
+    workMode?: string | null;
+    batchYear?: number | null;
+  },
+): string {
+  if (!rawDescription) {
+    return drive?.companyName
+      ? `Campus placement opportunity at ${drive.companyName}.`
+      : 'Campus placement opportunity.';
+  }
+  const trimmed = rawDescription.trim();
+  if (/^source\s*=/i.test(trimmed) || /\bdrive_id\s*=/i.test(trimmed)) {
+    const typeMatch = trimmed.match(/type=([a-z_]+)/i);
+    const batchMatch = trimmed.match(/batch=(\d{4})/i);
+    const roleType =
+      typeMatch?.[1]?.toLowerCase() === 'internship'
+        ? 'Internship'
+        : typeMatch?.[1]?.toLowerCase() === 'full_time'
+          ? 'Full-time'
+          : 'Campus';
+    const batchText = batchMatch?.[1]
+      ? `Batch ${batchMatch[1]}`
+      : drive?.batchYear
+        ? `Batch ${drive.batchYear}`
+        : 'eligible graduates';
+    const company = drive?.companyName ? ` with ${drive.companyName}` : '';
+    const role =
+      drive?.roleTitle && drive.roleTitle !== 'UNPUBLISHED'
+        ? ` (${drive.roleTitle})`
+        : '';
+    return `${roleType} campus opportunity${company}${role} for ${batchText}.`;
+  }
+  return formatCleanNotes(trimmed);
+}

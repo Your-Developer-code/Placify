@@ -228,7 +228,7 @@ export function NotificationBellPopover({
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
                         {isUnread && (
                           <span
                             className="h-1.5 w-1.5 rounded-full bg-[var(--error)] shrink-0"
@@ -248,7 +248,7 @@ export function NotificationBellPopover({
                           type="button"
                           disabled={isUpdating}
                           onClick={() => onMarkRead(item.id)}
-                          className="text-[11px] font-medium text-[var(--primary)] hover:underline rounded px-1 py-0.5 cursor-pointer"
+                          className="text-xs font-medium text-[var(--primary)] hover:underline rounded px-1 py-0.5 cursor-pointer"
                         >
                           Mark read
                         </button>
@@ -444,7 +444,7 @@ export function UserAvatarMenu({
         <p className="text-xs font-semibold text-[var(--foreground)] whitespace-nowrap">
           {user.fullName}
         </p>
-        <p className="text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
+        <p className="text-xs text-[var(--muted-foreground)] whitespace-nowrap">
           {user.companyName
             ? `${user.companyName} · Recruiter`
             : formatCleanStaffTitle(user.staffTitle, ROLE_LABELS[user.role])}

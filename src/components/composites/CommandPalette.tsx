@@ -341,7 +341,7 @@ export function CommandPalette({
                         <span className="shrink-0 text-[var(--primary)]">{item.icon}</span>
                         <span className="truncate">{item.label}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--muted-foreground)] shrink-0">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted-foreground)] shrink-0">
                         <span>{item.section}</span>
                         <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       </span>
@@ -353,7 +353,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2 text-[11px] text-[var(--muted-foreground)]">
+        <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2 text-xs text-[var(--muted-foreground)]">
           <span>Use ↑ ↓ arrows and Enter to jump</span>
           <span className="font-mono">Esc to close</span>
         </div>

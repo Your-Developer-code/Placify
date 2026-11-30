@@ -875,7 +875,7 @@ export function PlacementRosterPage() {
                         </div>
                         <StatusBadge status={offer.status} kind="offer" />
                       </div>
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                      <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                         Joining {format(new Date(offer.joiningDate), 'dd MMM yyyy')}
                       </p>
                     </li>
@@ -906,7 +906,7 @@ export function PlacementRosterPage() {
                           <p className="text-xs font-semibold text-[var(--foreground)]">
                             {iv.companyName} · Round {iv.roundNumber}: {iv.roundTitle}
                           </p>
-                          <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                          <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                             {format(new Date(iv.scheduledAt), 'dd MMM yyyy · HH:mm')} ·{' '}
                             {iv.mode.replace('_', ' ')}
                           </p>
@@ -954,7 +954,7 @@ export function PlacementRosterPage() {
                         </div>
                         <StatusBadge status={app.status} />
                       </div>
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                      <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                         Applied {format(new Date(app.appliedAt), 'dd MMM yyyy')}
                       </p>
                       {app.staffNotes && formatCleanNotes(app.staffNotes) && (

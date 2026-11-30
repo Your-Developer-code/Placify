@@ -54,7 +54,10 @@ import {
   updateCompanyOutreach,
 } from '../lib/api-client.ts';
 import { formatDriveCompensation, formatInr, formatLpa } from '../lib/format-inr.ts';
-import { formatCleanCompanyOverview } from '../lib/format-provenance.ts';
+import {
+  formatCleanCompanyOverview,
+  formatCleanDriveDescription,
+} from '../lib/format-provenance.ts';
 import {
   CompensationTierBadge,
   DriveHrRosterModal,
@@ -913,7 +916,7 @@ export function DrivesPage() {
                       outreachStageFilter === stage ? 'bg-[var(--accent-surface)]/30' : ''
                     }`}
                   >
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                    <p className="text-xs font-semibold uppercase tracking-[0.04em] text-[var(--muted-foreground)]">
                       {stage.replace(/_/g, ' ')}
                     </p>
                     <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--foreground)]">
@@ -977,11 +980,10 @@ export function DrivesPage() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {filteredOutreach.map((lead, idx) => (
+              {filteredOutreach.map((lead) => (
                 <SurfaceCard
                   key={lead.id}
                   tilt
-                  staggerMs={Math.min(idx * 45, 320)}
                   className="flex flex-col justify-between gap-4"
                 >
                   <div className="space-y-2.5">
@@ -991,11 +993,6 @@ export function DrivesPage() {
                           <h2 className="text-base font-semibold text-[var(--foreground)]">
                             {lead.companyName}
                           </h2>
-                          {lead.isSyntheticEstimate && (
-                            <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--muted-foreground)]">
-                              Synthetic Estimate
-                            </span>
-                          )}
                         </div>
                         <p className="text-xs text-[var(--muted-foreground)]">
                           {lead.industry} · Owner: {lead.assignedOfficerName}
@@ -1116,7 +1113,7 @@ export function DrivesPage() {
               {(invitesQuery.data?.items ?? []).filter((i) => i.status === 'pending').length} pending
             </span>
           </div>
-          <div className="divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]">
+          <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {(invitesQuery.data?.items ?? []).map((inv) => {
               const matchedDrive = (drivesQuery.data?.items ?? []).find((d) => d.id === inv.driveId);
               const alreadyApplied = appliedDriveIds.has(inv.driveId);
@@ -1369,7 +1366,7 @@ export function DrivesPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filteredDrives.map((drive, idx) => {
+          {filteredDrives.map((drive) => {
             const alreadyApplied = appliedDriveIds.has(drive.id);
             const evaluation = drive.studentEvaluation;
             const isEligible = evaluation ? evaluation.eligible : true;
@@ -1399,7 +1396,6 @@ export function DrivesPage() {
               <SurfaceCard
                 key={drive.id}
                 tilt
-                staggerMs={Math.min(idx * 50, 350)}
                 className="flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
@@ -1411,11 +1407,6 @@ export function DrivesPage() {
                       <span className="capitalize">{drive.workMode}</span>
                     </p>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {drive.isSyntheticEstimate && (
-                        <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--muted-foreground)]">
-                          Synthetic Estimate
-                        </span>
-                      )}
                       {drive.compensationTier && (
                         <button
                           type="button"
@@ -1484,9 +1475,9 @@ export function DrivesPage() {
                     )}
                   </div>
 
-                  {/* Concise 2-line cohort / summary */}
-                  <p className="text-xs text-[var(--muted-foreground)] line-clamp-2">
-                    {drive.description}
+                  {/* Concise 1-line summary */}
+                  <p className="text-xs text-[var(--muted-foreground)] line-clamp-1">
+                    {formatCleanDriveDescription(drive.description, drive)}
                   </p>
 
                   {policyBlocked && policyCheck && !alreadyApplied && (

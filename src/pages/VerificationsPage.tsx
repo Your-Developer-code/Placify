@@ -1007,7 +1007,7 @@ export function VerificationsPage() {
                   onClick={() => setLedgerStatusFilter('resolved_synced_to_ledger')}
                   className="p-4 text-left transition-colors hover:bg-[var(--surface-muted)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-inset"
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                  <p className="text-xs font-medium text-[var(--muted-foreground)]">
                     Auto-Verified Cohort
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--foreground)]">
@@ -1025,7 +1025,7 @@ export function VerificationsPage() {
                     ledgerStatusFilter === 'open' ? 'bg-[var(--accent-surface)]/30' : ''
                   }`}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                  <p className="text-xs font-medium text-[var(--muted-foreground)]">
                     Open Blocking Flags
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--warning)]">
@@ -1041,7 +1041,7 @@ export function VerificationsPage() {
                       : ''
                   }`}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                  <p className="text-xs font-medium text-[var(--muted-foreground)]">
                     Student Fixes Pending
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--primary)]">
@@ -1057,7 +1057,7 @@ export function VerificationsPage() {
                       : ''
                   }`}
                 >
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                  <p className="text-xs font-medium text-[var(--muted-foreground)]">
                     Resolved / Reconciled
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--success)]">
@@ -1086,7 +1086,7 @@ export function VerificationsPage() {
                   </p>
                 </div>
               </div>
-              <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+              <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                 {format(new Date(discrepancyQuery.data.latestSyncRun.createdAt), 'dd MMM yyyy · HH:mm')}
               </span>
             </SurfaceCard>
@@ -1173,7 +1173,7 @@ export function VerificationsPage() {
             <SurfaceCard padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
+                  <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-xs font-semibold text-[var(--muted-foreground)]">
                     <tr>
                       {canBulkVerify && <th className="w-10 px-4 py-3">Sel</th>}
                       <th className="px-4 py-3">Candidate &amp; USN</th>
@@ -1239,7 +1239,7 @@ export function VerificationsPage() {
                             <p className="font-medium text-[var(--foreground)]">
                               {FIELD_LABELS[disc.fieldName] ?? disc.fieldName}
                             </p>
-                            <p className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                            <p className="font-mono text-xs text-[var(--muted-foreground)]">
                               {disc.reasonCode}
                             </p>
                           </td>
@@ -1306,7 +1306,7 @@ export function VerificationsPage() {
                                   </Button>
                                 </>
                               ) : (
-                                <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                                <span className="font-mono text-xs text-[var(--muted-foreground)]">
                                   {disc.resolvedAt
                                     ? format(new Date(disc.resolvedAt), 'dd MMM HH:mm')
                                     : 'Closed'}
@@ -1867,7 +1867,7 @@ export function VerificationsPage() {
                                 {ach.issuer} · {ach.achievedDate}
                               </p>
                               {(ach.affiliationBody || ach.credentialId) && (
-                                <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground)]">
+                                <p className="mt-0.5 font-mono text-xs text-[var(--muted-foreground)]">
                                   {ach.affiliationBody ? `${ach.affiliationBody}` : ''}
                                   {ach.affiliationBody && ach.credentialId ? ' · ' : ''}
                                   {ach.credentialId ? `ID: ${ach.credentialId}` : ''}
@@ -2521,7 +2521,7 @@ export function VerificationsPage() {
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <p className="text-[11px] text-[var(--muted-foreground)]">Extracted CGPA</p>
+                <p className="text-xs text-[var(--muted-foreground)]">Extracted CGPA</p>
                 <p className="mt-1 font-mono text-base font-bold tabular-nums">
                   {ocrResult.extractedClaims.cgpa !== null
                     ? ocrResult.extractedClaims.cgpa.toFixed(2)
@@ -2529,7 +2529,7 @@ export function VerificationsPage() {
                 </p>
               </div>
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <p className="text-[11px] text-[var(--muted-foreground)]">10th %</p>
+                <p className="text-xs text-[var(--muted-foreground)]">10th %</p>
                 <p className="mt-1 font-mono text-base font-bold tabular-nums">
                   {ocrResult.extractedClaims.tenthPercentage !== null
                     ? `${ocrResult.extractedClaims.tenthPercentage.toFixed(1)}%`
@@ -2537,7 +2537,7 @@ export function VerificationsPage() {
                 </p>
               </div>
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <p className="text-[11px] text-[var(--muted-foreground)]">12th %</p>
+                <p className="text-xs text-[var(--muted-foreground)]">12th %</p>
                 <p className="mt-1 font-mono text-base font-bold tabular-nums">
                   {ocrResult.extractedClaims.twelfthPercentage !== null
                     ? `${ocrResult.extractedClaims.twelfthPercentage.toFixed(1)}%`
@@ -2545,7 +2545,7 @@ export function VerificationsPage() {
                 </p>
               </div>
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] p-3">
-                <p className="text-[11px] text-[var(--muted-foreground)]">Backlogs</p>
+                <p className="text-xs text-[var(--muted-foreground)]">Backlogs</p>
                 <p className="mt-1 font-mono text-base font-bold tabular-nums">
                   {ocrResult.extractedClaims.activeBacklogs !== null
                     ? ocrResult.extractedClaims.activeBacklogs
@@ -2557,10 +2557,10 @@ export function VerificationsPage() {
             <p className="text-xs text-[var(--muted-foreground)]">{ocrResult.extractedClaims.note}</p>
 
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              <p className="text-xs font-semibold text-[var(--muted-foreground)]">
                 Redacted Excerpt Sent to Extractor
               </p>
-              <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 font-mono text-[11px] text-[var(--foreground)]">
+              <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 font-mono text-xs text-[var(--foreground)]">
                 {ocrResult.redactedPreview || 'No readable text layer extracted.'}
               </pre>
             </div>
@@ -2696,11 +2696,11 @@ export function VerificationsPage() {
                       <span className="font-semibold text-[var(--foreground)]">
                         {st.studentName} · <span className="font-mono">{st.rollNumber}</span>
                       </span>
-                      <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                      <span className="font-mono text-xs text-[var(--muted-foreground)]">
                         {st.studentEmail}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
                       {st.fields.map((f, idx) => (
                         <span key={`${st.studentId}-${f.fieldName}-${idx}`} className="font-mono tabular-nums">
                           <span className="font-semibold text-[var(--foreground)]">

@@ -134,7 +134,7 @@ export function AuditLogsPage({ embedded = false }: { embedded?: boolean } = {})
       render: (row) => (
         <div className="space-y-0.5">
           <Badge tone="neutral" label={row.action} />
-          <p className="font-mono text-[11px] text-[var(--muted-foreground)]">
+          <p className="font-mono text-xs text-[var(--muted-foreground)]">
             {row.entityType}
             {row.entityId ? ` #${row.entityId}` : ''}
           </p>
@@ -150,10 +150,10 @@ export function AuditLogsPage({ embedded = false }: { embedded?: boolean } = {})
           <p className="text-sm text-[var(--foreground)] leading-snug">{row.summary}</p>
           {row.metadata && Object.keys(row.metadata).length > 0 && (
             <details className="text-xs text-[var(--muted-foreground)]">
-              <summary className="cursor-pointer font-mono text-[11px] font-medium text-[var(--primary)] hover:underline">
+              <summary className="cursor-pointer font-mono text-xs font-medium text-[var(--primary)] hover:underline">
                 View structured audit metadata
               </summary>
-              <pre className="mt-1.5 overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-muted)] p-2 font-mono text-[11px] leading-relaxed text-[var(--foreground)]">
+              <pre className="mt-1.5 overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-muted)] p-2 font-mono text-xs leading-relaxed text-[var(--foreground)]">
                 {JSON.stringify(row.metadata, null, 2)}
               </pre>
             </details>

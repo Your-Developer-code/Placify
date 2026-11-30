@@ -289,7 +289,7 @@ export function HorizontalBarChart({
             </button>
           )}
         </div>
-        <span className="font-mono text-[11px] tabular-nums min-h-[16px] text-[var(--foreground)]">
+        <span className="font-mono text-xs tabular-nums min-h-[16px] text-[var(--foreground)]">
           {hoveredItem
             ? `${hoveredItem.label}: ${hoveredItem.valueLabel ?? hoveredItem.value}${
                 hoveredItem.detail ? ` · ${hoveredItem.detail}` : ''
@@ -367,7 +367,7 @@ export function HorizontalBarChart({
               </div>
 
               {item.detail && (
-                <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)] truncate">
+                <p className="mt-1.5 text-xs text-[var(--muted-foreground)] truncate">
                   {item.detail}
                 </p>
               )}
@@ -471,14 +471,14 @@ export function VerticalBarChart({
             </button>
           )}
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--foreground)]">
+        <span className="font-mono text-xs tabular-nums text-[var(--foreground)]">
           {hovered
             ? `${hovered.label}: ${hovered.valueLabel ?? formatValue(hovered.value)}${
                 hasSecondary && hovered.secondaryValue !== undefined
                   ? ` · ${secondaryLabel}: ${hovered.secondaryLabel ?? formatValue(hovered.secondaryValue)}`
                   : ''
               }`
-            : 'Hover a column for crosshair & values'}
+            : 'Hover a column to inspect'}
         </span>
       </div>
 
@@ -489,7 +489,7 @@ export function VerticalBarChart({
             style={{ left: `${hoveredXPercent}%` }}
           >
             <p className="font-semibold text-[var(--foreground)] whitespace-nowrap">{hovered.label}</p>
-            <div className="mt-0.5 flex items-center gap-3 font-mono text-[11px] tabular-nums">
+            <div className="mt-0.5 flex items-center gap-3 font-mono text-xs tabular-nums">
               {showPrimary && (
                 <span className="text-[var(--primary)] font-semibold">
                   {primaryLabel}: {hovered.valueLabel ?? formatValue(hovered.value)}
@@ -502,7 +502,7 @@ export function VerticalBarChart({
               )}
             </div>
             {hovered.detail && (
-              <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)] whitespace-nowrap">
                 {hovered.detail}
               </p>
             )}
@@ -818,10 +818,10 @@ export function AreaLineTrendChart({
             </button>
           )}
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--foreground)]">
+        <span className="font-mono text-xs tabular-nums text-[var(--foreground)]">
           {activePoint
             ? `${activePoint.label} · ${activePoint.primaryLabel ?? formatValue(activePoint.primaryValue)}`
-            : 'Sweep crosshair across points to inspect'}
+            : 'Hover points to inspect'}
         </span>
       </div>
 
@@ -836,12 +836,12 @@ export function AreaLineTrendChart({
                 {activePoint.label}
               </span>
               {activePoint.meta && (
-                <span className="font-mono text-[10px] text-[var(--muted-foreground)] whitespace-nowrap">
+                <span className="font-mono text-xs text-[var(--muted-foreground)] whitespace-nowrap">
                   {activePoint.meta}
                 </span>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
+            <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums">
               {showPrimary && (
                 <span className="font-semibold text-[var(--primary)]">
                   {primaryLabel}: {activePoint.primaryLabel ?? formatValue(activePoint.primaryValue)}
@@ -854,7 +854,7 @@ export function AreaLineTrendChart({
               )}
             </div>
             {activePoint.detail && (
-              <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)] whitespace-nowrap">
                 {activePoint.detail}
               </p>
             )}
@@ -1117,15 +1117,15 @@ export function RangeDumbbellChart({
             <span>{maxSeriesLabel}</span>
           </button>
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--foreground)]">
+        <span className="font-mono text-xs tabular-nums text-[var(--foreground)]">
           {hovered
             ? `${hovered.label}: ${hovered.minLabel ?? formatValue(hovered.minValue)} → ${hovered.maxLabel ?? formatValue(hovered.maxValue)}`
-            : 'Hover a track to inspect exact spread'}
+            : 'Hover a track to inspect'}
         </span>
       </div>
 
       {/* Axis header */}
-      <div className="hidden sm:grid sm:grid-cols-12 sm:items-center sm:gap-3 px-3 text-[10px] font-mono tabular-nums text-[var(--muted-foreground)]">
+      <div className="hidden sm:grid sm:grid-cols-12 sm:items-center sm:gap-3 px-3 text-xs font-mono tabular-nums text-[var(--muted-foreground)]">
         <div className="sm:col-span-4">Employer / Role</div>
         <div className="sm:col-span-6 relative h-4">
           {ticks.map((t) => (
@@ -1165,7 +1165,7 @@ export function RangeDumbbellChart({
               <div className="sm:col-span-4 min-w-0">
                 <p className="truncate text-xs font-semibold text-[var(--foreground)]">{item.label}</p>
                 {(item.meta || item.detail) && (
-                  <p className="truncate text-[11px] text-[var(--muted-foreground)]">
+                  <p className="truncate text-xs text-[var(--muted-foreground)]">
                     {item.meta ?? item.detail}
                   </p>
                 )}
@@ -1180,7 +1180,6 @@ export function RangeDumbbellChart({
                       left: `${leftPct}%`,
                       width: `${Math.max(2, rightPct - leftPct)}%`,
                       background: 'linear-gradient(90deg, var(--acc), var(--acc2))',
-                      boxShadow: isHovered ? '0 0 12px var(--glow)' : undefined,
                     }}
                   />
                 )}
@@ -1260,10 +1259,10 @@ export function FunnelFlowChart({
       <div className="space-y-3" role="region" aria-label={ariaLabel}>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
           <span>Sequential Conversion Flow</span>
-          <span className="font-mono text-[11px] tabular-nums text-[var(--foreground)]">
+          <span className="font-mono text-xs tabular-nums text-[var(--foreground)]">
             {hoveredStep
               ? `${hoveredStep.label}: ${hoveredStep.count}${hoveredStep.detail ? ` · ${hoveredStep.detail}` : ''}`
-              : 'Hover a stage band for step conversion'}
+              : 'Hover a stage to inspect'}
           </span>
         </div>
 
@@ -1297,7 +1296,7 @@ export function FunnelFlowChart({
                   <div className="flex items-center gap-2 font-mono tabular-nums">
                     <span className="font-bold text-[var(--foreground)]">{step.count}</span>
                     {idx > 0 && (
-                      <span className="text-[11px] text-[var(--primary)]">
+                      <span className="text-xs text-[var(--primary)]">
                         {retentionPct}% step conv.
                       </span>
                     )}
@@ -1313,7 +1312,6 @@ export function FunnelFlowChart({
                           idx % 2 === 0
                             ? 'linear-gradient(90deg, #1d4ed8, #38bdf8)'
                             : 'linear-gradient(90deg, #2563eb, #60a5fa)',
-                        boxShadow: isHovered ? '0 0 14px var(--glow)' : undefined,
                       }}
                     />
                   </div>
@@ -1381,10 +1379,10 @@ export function FunnelFlowChart({
             <span>Rejected</span>
           </button>
         </div>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--foreground)]">
+        <span className="font-mono text-xs tabular-nums text-[var(--foreground)]">
           {hoveredRow
             ? `${hoveredRow.label}: ${hoveredRow.applicants} apps → ${hoveredRow.offers} offers (${hoveredRow.conversionRatePercent}% conv.)`
-            : 'Toggle stages or hover a company lane'}
+            : 'Hover a lane to inspect'}
         </span>
       </div>
 
@@ -1413,7 +1411,7 @@ export function FunnelFlowChart({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[var(--foreground)]">{row.label}</span>
-                <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
                   <span>{row.applicants} apps</span>
                   <span aria-hidden="true" className="text-[var(--muted-foreground)]">→</span>
                   <span className="font-semibold text-[var(--primary)]">
@@ -1446,7 +1444,6 @@ export function FunnelFlowChart({
                     style={{
                       width: `${Math.max(3, offersPct)}%`,
                       background: 'linear-gradient(90deg, #38bdf8, #ffffff)',
-                      boxShadow: '0 0 10px rgba(56, 189, 248, 0.7)',
                     }}
                   />
                 )}
@@ -1460,7 +1457,7 @@ export function FunnelFlowChart({
               </div>
 
               {row.detail && (
-                <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)] truncate">
+                <p className="mt-1.5 text-xs text-[var(--muted-foreground)] truncate">
                   {row.detail}
                 </p>
               )}
@@ -1559,7 +1556,7 @@ export function DonutBreakdownChart({
             <span className="font-mono text-xl font-bold tabular-nums text-[var(--foreground)]">
               {centerValue}
             </span>
-            <span className="text-[11px] text-[var(--muted-foreground)]">{centerLabel}</span>
+            <span className="text-xs text-[var(--muted-foreground)]">{centerLabel}</span>
           </div>
         </div>
       </div>
@@ -1584,7 +1581,7 @@ export function DonutBreakdownChart({
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-[var(--foreground)]">{seg.label}</p>
                 {seg.detail && (
-                  <p className="truncate text-[11px] text-[var(--muted-foreground)]">{seg.detail}</p>
+                  <p className="truncate text-xs text-[var(--muted-foreground)]">{seg.detail}</p>
                 )}
               </div>
             </div>

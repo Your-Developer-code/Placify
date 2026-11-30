@@ -269,27 +269,28 @@ export function HiringSkyline3D({
 
   return (
     <div className={cn('space-y-3', className)} role="region" aria-label={ariaLabel}>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-        <div className="flex items-center gap-2">
-          <span>Interactive 3D Cobalt Glass Extrusion</span>
-          {isCustomTilt && (
-            <button
-              type="button"
-              onClick={handleStagePointerLeave}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer"
-            >
-              Reset angle
-            </button>
+      {(activeStage || isCustomTilt) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+          <div>
+            {isCustomTilt && (
+              <button
+                type="button"
+                onClick={handleStagePointerLeave}
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer"
+              >
+                Reset angle
+              </button>
+            )}
+          </div>
+          {activeStage && (
+            <span className="font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
+              {`${activeStage.label}: ${activeStage.count} (${activeStage.sharePercent}%)${
+                activeStage.detail ? ` · ${activeStage.detail}` : ''
+              }`}
+            </span>
           )}
         </div>
-        <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--foreground)]">
-          {activeStage
-            ? `${activeStage.label}: ${activeStage.count} (${activeStage.sharePercent}%)${
-                activeStage.detail ? ` · ${activeStage.detail}` : ''
-              }`
-            : 'Move pointer to tilt · Hover or focus a column to inspect'}
-        </span>
-      </div>
+      )}
 
       <div
         className="sky"

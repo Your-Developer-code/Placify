@@ -38,15 +38,12 @@ import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useDriveStream } from '../../hooks/useDriveStream.ts';
 import { apiRequest } from '../../lib/api-client.ts';
 import { cn } from '../../lib/cn.ts';
-import { formatCleanStaffTitle } from '../../lib/format-provenance.ts';
 import {
   Breadcrumbs,
   CommandPalette,
   ModalDialog,
   NotificationBellPopover,
-  ROLE_LABELS,
   UserAvatarMenu,
-  UserRoleBadge,
   useToast,
   type BreadcrumbItem,
 } from '../composites/index.ts';
@@ -335,8 +332,8 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
                           : ROUTE_TITLES[location.pathname] ?? 'Workspace';
   const breadcrumbs: BreadcrumbItem[] =
     location.pathname === '/'
-      ? [{ label: 'Placify' }, { label: 'Overview' }]
-      : [{ label: 'Placify', to: user ? '/' : '/login' }, { label: currentTitle }];
+      ? [{ label: 'Overview' }]
+      : [{ label: 'Overview', to: user ? '/' : '/login' }, { label: currentTitle }];
 
   const visibleLinks = NAV_ENTRIES.filter((entry) => {
     if (entry.publicOnly) return !user;
@@ -392,28 +389,9 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
         })}
       </nav>
 
-      <div className="border-t border-[var(--border)] pt-3.5 px-1.5 space-y-2.5">
+      <div className="border-t border-[var(--border)] pt-3 px-1.5 space-y-1.5">
         {user ? (
-          <>
-            <div className="space-y-0.5 px-1">
-              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
-                KLE Tech · Hubballi
-              </p>
-              <p className="truncate text-xs font-semibold text-[var(--foreground)]">
-                {user.fullName}
-              </p>
-              <p className="truncate text-[11px] text-[var(--muted-foreground)]">
-                {user.companyName
-                  ? `${user.companyName} · Recruiter`
-                  : formatCleanStaffTitle(user.staffTitle, ROLE_LABELS[user.role])}
-              </p>
-              {user.assignedDepartment && (
-                <p className="truncate text-[10px] font-medium text-[var(--primary)]">
-                  Scope: {user.assignedDepartment}
-                </p>
-              )}
-            </div>
-            <div className="space-y-1.5">
+          <div className="space-y-1.5">
               <Button
                 variant="ghost"
                 size="sm"
@@ -442,8 +420,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
               >
                 Change Password
               </Button>
-            </div>
-          </>
+          </div>
         ) : (
           <NavLink
             to="/login"
@@ -499,7 +476,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
       <SkipLink targetId="main-content" />
 
       {/* Top Floating Glass Header */}
-      <header className="sticky top-2 z-[var(--z-sticky)] mx-2 sm:mx-4 xl:mx-auto max-w-[1440px] glass-card rounded-[18px]">
+      <header className="sticky top-2 z-[var(--z-sticky)] mx-2 sm:mx-4 lg:mx-6 glass-card rounded-[18px]">
         <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="md:hidden">
@@ -560,11 +537,6 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
                 </kbd>
               </button>
             )}
-            {user && (
-              <div className="hidden lg:block">
-                <UserRoleBadge role={user.role} />
-              </div>
-            )}
             <IconButton
               label={themeToggleLabel}
               size="sm"
@@ -596,9 +568,9 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
       {/* Shell Body: Sticky Glass Sidebar (>= 768px on workspace routes) + Main Content */}
       <div
         className={cn(
-          'mx-auto max-w-[1440px] px-3 sm:px-4 pt-5 pb-28 md:px-6 md:pb-12',
+          'w-full px-2 sm:px-4 lg:px-6 pt-5 pb-28 md:pb-12',
           !isPublicAuthCanvas &&
-            'grid grid-cols-1 gap-5 md:grid-cols-[224px_minmax(0,1fr)] lg:grid-cols-[252px_minmax(0,1fr)] md:items-start',
+            'grid grid-cols-1 gap-5 md:grid-cols-[224px_minmax(0,1fr)] lg:grid-cols-[252px_minmax(0,1fr)] 2xl:grid-cols-[272px_minmax(0,1fr)] md:items-start',
         )}
       >
         {!isPublicAuthCanvas && (

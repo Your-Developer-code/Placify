@@ -607,23 +607,22 @@ function KpiMetricTileBase({
 
   const body = (
     <>
-      <i className="kpi-orb" aria-hidden="true" />
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[var(--muted-foreground)]">{label}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-[var(--muted-foreground)]">{label}</span>
         <span className="inline-flex items-center gap-1.5 text-[var(--primary)]">
           {icon}
           {onActivate && (
             <ArrowUpRight
               aria-hidden="true"
-              className="h-3.5 w-3.5 opacity-45 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+              className="h-3.5 w-3.5 opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-80"
             />
           )}
         </span>
       </div>
-      <div className="relative font-mono text-3xl font-bold tracking-tight tabular-nums text-[var(--foreground)]">
+      <div className="font-mono text-3xl font-bold tracking-tight tabular-nums text-[var(--foreground)]">
         <KpiDisplayValue value={value} />
       </div>
-      <p className="relative text-xs text-[var(--muted-foreground)]">{context}</p>
+      <p className="text-xs text-[var(--muted-foreground)]">{context}</p>
     </>
   );
 

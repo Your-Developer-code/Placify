@@ -278,38 +278,24 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="space-y-2.5 pt-1">
-            <div className="grid grid-cols-3 gap-2.5 text-xs">
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
-                  ₹7.00L
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">NIRF Median CTC</p>
-              </div>
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
-                  ₹46.38L
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">Peak Campus Offer</p>
-              </div>
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-3">
-                <p className="font-mono text-base font-bold text-[var(--foreground)] tabular-nums">
-                  84 Drives
-                </p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">48 Partner Firms</p>
-              </div>
+          <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-t border-[var(--border)] pt-4">
+            <div className="pr-3">
+              <p className="font-mono text-xl font-bold text-[var(--foreground)] tabular-nums">
+                ₹7.00L
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">NIRF Median CTC</p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted-foreground)]">
-              <span>
-                <strong className="font-semibold text-[var(--foreground)]">Eligibility &amp; VIKAS</strong> · 10-branch skill ladder
-              </span>
-              <span>
-                <strong className="font-semibold text-[var(--foreground)]">Interview Desk</strong> · Rounds &amp; scorecards
-              </span>
-              <span>
-                <strong className="font-semibold text-[var(--foreground)]">Verified Ledger</strong> · 2019–2027 audit trail
-              </span>
+            <div className="px-3">
+              <p className="font-mono text-xl font-bold text-[var(--foreground)] tabular-nums">
+                ₹46.38L
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">Peak Campus Offer</p>
+            </div>
+            <div className="pl-3">
+              <p className="font-mono text-xl font-bold text-[var(--foreground)] tabular-nums">
+                84 Drives
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">48 Partner Firms</p>
             </div>
           </div>
         </div>
@@ -324,7 +310,7 @@ export function LoginPage() {
                   Sign in to <span className="grad">Placify</span>
                 </Heading>
                 <Text muted className="mt-1 text-sm">
-                  Use your synthetic USN (e.g. SYN27CSE001) or @demo.placify.local credentials, or pick any curated role below.
+                  Use your institutional USN or email, or choose a role account below.
                 </Text>
               </div>
             </div>
@@ -363,7 +349,7 @@ export function LoginPage() {
                 hint={
                   parsedLoginUsn
                     ? `Resolved USN ${parsedLoginUsn.usn} · ${parsedLoginUsn.department ?? parsedLoginUsn.branchCode} · Batch ${parsedLoginUsn.graduationYear} (${parsedLoginUsn.email})`
-                    : 'Accepts bare USN (SYN27CSE001) or @demo.placify.local officer/recruiter email.'
+                    : undefined
                 }
               />
               <Input
@@ -420,15 +406,15 @@ export function LoginPage() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2.5">
-                <p className="text-xs font-bold uppercase tracking-wide text-[var(--foreground)]">
+                <p className="text-sm font-semibold text-[var(--foreground)]">
                   Directory Accounts (Click to Prefill Login Form)
                 </p>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
-                  {filteredPresets.length} accounts
+                <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
+                  {filteredPresets.length}
                 </span>
               </div>
               <p className="text-xs text-[var(--muted-foreground)]">
-                Launch an instant one-click role session or prefill credentials into the sign-in panel above.
+                Select an account to prefill or sign in directly.
               </p>
             </div>
 
@@ -466,9 +452,9 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowDemoCredentials((prev) => !prev)}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
               >
-                {showDemoCredentials ? 'Hide credentials' : 'Show credentials'}
+                {showDemoCredentials ? 'Hide details' : 'Show details & credentials'}
               </button>
             </div>
           </div>
@@ -480,40 +466,37 @@ export function LoginPage() {
                 <div
                   key={preset.email}
                   onClick={() => handleFillPreset(preset)}
-                  className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-muted)] p-3.5 text-left transition-colors hover:border-[var(--primary)]/70 hover:bg-[var(--accent-surface)]/30 cursor-pointer"
+                  className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-muted)] px-4 py-3 text-left transition-colors hover:border-[var(--primary)]/70 hover:bg-[var(--accent-surface)]/30 cursor-pointer"
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[var(--foreground)]">
-                          {preset.label}
-                        </p>
-                        <p className="text-[11px] text-[var(--muted-foreground)]">
-                          {preset.roleLabel}
-                        </p>
-                      </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        {preset.label}
+                      </p>
                       <UserRoleBadge role={preset.role} />
                     </div>
-                    <p className="font-mono text-[10px] tabular-nums text-[var(--foreground)]/85">
-                      {preset.scopeSummary}
-                    </p>
-                    <p className="text-[11px] leading-snug text-[var(--muted-foreground)]">
-                      {preset.showcaseHighlight}
+                    <p className="text-xs text-[var(--muted-foreground)] truncate">
+                      {preset.roleLabel}
                     </p>
                     {showDemoCredentials && (
-                      <p className="font-mono text-[10px] text-[var(--muted-foreground)] truncate">
-                        {preset.email} · {preset.password}
-                      </p>
+                      <div className="space-y-1 pt-1.5 border-t border-[var(--border)]">
+                        <p className="font-mono text-xs tabular-nums text-[var(--foreground)]/85">
+                          {preset.scopeSummary}
+                        </p>
+                        <p className="text-xs leading-snug text-[var(--muted-foreground)]">
+                          {preset.showcaseHighlight}
+                        </p>
+                        <p className="font-mono text-xs text-[var(--muted-foreground)] truncate">
+                          {preset.email} · {preset.password}
+                        </p>
+                      </div>
                     )}
                   </div>
 
                   <div
-                    className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2"
+                    className="shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <span className="text-[11px] text-[var(--muted-foreground)]">
-                      Click card to prefill
-                    </span>
                     <Button
                       type="button"
                       size="sm"

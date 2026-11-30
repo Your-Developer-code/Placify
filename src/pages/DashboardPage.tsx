@@ -16,11 +16,9 @@ import {
   FileText,
   FolderGit2,
   GraduationCap,
-  Layers,
   Megaphone,
   Send,
   ShieldCheck,
-  Terminal,
   TrendingUp,
   UserCheck,
   Users,
@@ -61,9 +59,7 @@ import {
   FunnelFlowChart,
   HubTabBar,
   KpiMetricTile,
-  ReadinessRingGraphic,
   StatusBadge,
-  TrendSparkline,
   VerificationBadge,
   VerticalBarChart,
   type DataColumn,
@@ -287,14 +283,6 @@ function StudentDashboardView() {
   ];
 
   const readiness = data.profileCompletion.percentage;
-  const readinessTrend = [
-    Math.max(25, readiness - 24),
-    Math.max(30, readiness - 19),
-    Math.max(35, readiness - 14),
-    Math.max(40, readiness - 9),
-    Math.max(45, readiness - 4),
-    readiness,
-  ];
 
   const bestUpcomingCtc = Math.max(0, ...data.upcomingDrives.map((d) => d.packageMax));
   const tierLabel = data.policySnapshot
@@ -332,7 +320,7 @@ function StudentDashboardView() {
               <Heading level={1}>
                 Welcome back, <span className="grad">{data.profile.fullName}</span>
               </Heading>
-              <p className="mt-2 max-w-[44ch] text-sm text-[var(--muted-foreground)]">
+              <p className="mt-2 max-w-[54ch] text-sm text-[var(--muted-foreground)]">
                 You’re {readiness}% placement-ready in {data.profile.department} ({data.profile.rollNumber} · CGPA{' '}
                 <span className="font-mono tabular-nums">{data.profile.cgpa.toFixed(2)}</span>).{' '}
                 {data.metrics.pendingOffers > 0
@@ -479,44 +467,29 @@ function StudentDashboardView() {
             {data.policySnapshot && (
               <SurfaceCard tilt staggerMs={90} className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Layers className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                    <Heading level={3}>Campus Placement Policy & Upgrade Status</Heading>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <Heading level={3}>Campus Placement Policy & Upgrade Status</Heading>
+                  <div className="flex flex-wrap items-center gap-3">
                     <CompensationTierBadge tier={data.policySnapshot.currentTier} />
                     <Link
                       to="/pipeline?tab=applications"
                       className="font-mono text-xs font-semibold tabular-nums text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
                     >
-                      Active Apps: {data.policySnapshot.activeApplicationsCount}/
-                      {data.policySnapshot.effectiveApplicationCap}
+                      {data.policySnapshot.activeApplicationsCount}/{data.policySnapshot.effectiveApplicationCap} active
                     </Link>
                   </div>
                 </div>
-                <Text muted size="xs">
+                <Text muted size="sm" className="text-[13px]">
                   {data.policySnapshot.policySummaryText}
                 </Text>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-2.5 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[var(--muted-foreground)]">Eligible Target Tiers:</span>
-                    {data.policySnapshot.eligibleTargetTiers.length === 0 ? (
-                      <span className="font-medium text-[var(--foreground)]">
-                        None (Campus Applications Concluded)
-                      </span>
-                    ) : (
-                      data.policySnapshot.eligibleTargetTiers.map((tier) => (
-                        <Link
-                          key={tier}
-                          to={`/drives?eligible=1&tier=${tier}`}
-                          className="inline-flex items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                          title={`Filter eligible ${formatStageLabel(tier)} drives`}
-                        >
-                          <CompensationTierBadge tier={tier} />
-                        </Link>
-                      ))
-                    )}
-                  </div>
+                  <p className="text-[var(--muted-foreground)]">
+                    Eligible tiers:{' '}
+                    <span className="font-medium text-[var(--foreground)]">
+                      {data.policySnapshot.eligibleTargetTiers.length === 0
+                        ? 'None (Applications Concluded)'
+                        : data.policySnapshot.eligibleTargetTiers.map(formatStageLabel).join(' · ')}
+                    </span>
+                  </p>
                   <Link
                     to="/drives?eligible=1"
                     className="font-semibold text-[var(--primary)] hover:underline whitespace-nowrap"
@@ -532,7 +505,7 @@ function StudentDashboardView() {
                 <div>
                   <Heading level={2}>Top Eligible Drives</Heading>
                   <Text muted size="xs">
-                    Open KLE Tech campus roles passing your CGPA, backlog, and school rules. Click any role to inspect its dossier.
+                    Roles passing your CGPA, backlog, and branch criteria.
                   </Text>
                 </div>
                 <Link to="/drives?eligible=1" className="text-xs font-medium text-[var(--primary)] hover:underline whitespace-nowrap">
@@ -666,57 +639,57 @@ function StudentDashboardView() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)] border-y border-[var(--border)] sm:grid-cols-4">
                 <button
                   type="button"
                   onClick={() => setTab('history')}
-                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50 cursor-pointer"
+                  className="px-3 py-3 text-left transition-colors hover:bg-[var(--surface-muted)]/60 cursor-pointer"
                 >
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Verified Offers (2019–2027)</p>
-                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                  <p className="text-xs text-[var(--muted-foreground)]">Verified Offers (2019–2027)</p>
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--foreground)]">
                     {campusTrends.totalTrackedOffers.toLocaleString('en-IN')}
                   </p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
                     {campusTrends.totalDrivesTracked} drives tracked
                   </p>
                 </button>
                 <Link
                   to="/drives?cycle=all"
-                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                  className="px-3 py-3 text-left transition-colors hover:bg-[var(--surface-muted)]/60"
                 >
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Distinct Recruiters</p>
-                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                  <p className="text-xs text-[var(--muted-foreground)]">Distinct Recruiters</p>
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--foreground)]">
                     {campusTrends.distinctRecruitersCount}
                   </p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">
-                    2027 cycle: {campusTrends.batch2027OffersSoFar} offers / {campusTrends.batch2027DrivesCount} drives
+                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                    2027: {campusTrends.batch2027OffersSoFar} offers · {campusTrends.batch2027DrivesCount} drives
                   </p>
                 </Link>
                 <Link
                   to="/analytics?tab=funnel"
-                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                  className="px-3 py-3 text-left transition-colors hover:bg-[var(--surface-muted)]/60"
                 >
-                  <p className="text-[11px] text-[var(--muted-foreground)]">Published Peak CTC</p>
-                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--primary)]">
+                  <p className="text-xs text-[var(--muted-foreground)]">Published Peak CTC</p>
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--primary)]">
                     {campusTrends.publishedPeakLpa !== null
                       ? `₹${campusTrends.publishedPeakLpa.toFixed(2)} LPA`
                       : 'Unpublished'}
                   </p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">
-                    Across published campus offers
+                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                    Published campus offers
                   </p>
                 </Link>
                 <Link
                   to="/analytics"
-                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                  className="px-3 py-3 text-left transition-colors hover:bg-[var(--surface-muted)]/60"
                 >
-                  <p className="text-[11px] text-[var(--muted-foreground)]">NIRF UG-4 Median</p>
-                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--success)]">
+                  <p className="text-xs text-[var(--muted-foreground)]">NIRF UG-4 Median</p>
+                  <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--success)]">
                     {campusTrends.latestMedianLpa !== null
                       ? `₹${campusTrends.latestMedianLpa.toFixed(2)} LPA`
                       : 'Unpublished'}
                   </p>
-                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
                     Official AY 2023–24 filing
                   </p>
                 </Link>
@@ -1090,22 +1063,11 @@ function StudentDashboardView() {
           <>
             <SurfaceCard tilt staggerMs={120} className="space-y-4">
               <div className="flex items-center justify-between">
-                <Heading level={3}>Placement Readiness</Heading>
+                <Heading level={3}>Dossier Checklist</Heading>
                 <span className="font-mono text-xs font-semibold tabular-nums text-[var(--primary)]">
                   {data.profileCompletion.completedCount}/{data.profileCompletion.totalCount} checks
                 </span>
               </div>
-              <ReadinessRingGraphic
-                value={readiness}
-                ariaLabel={`Placement readiness score ${readiness} out of 100`}
-              />
-              <TrendSparkline
-                points={readinessTrend}
-                ariaLabel={`Readiness progression reaching ${readiness} percent`}
-              />
-              <p className="text-center text-xs text-[var(--muted-foreground)]">
-                Cohort readiness trajectory
-              </p>
               <ProgressBar
                 label={`${data.profileCompletion.completedCount} of ${data.profileCompletion.totalCount} dossier checks passed`}
                 value={readiness}
@@ -1853,8 +1815,8 @@ function StaffDashboardView() {
       }
       subtitle={
         data.assignedDepartment
-          ? `Focused faculty verifier workspace for ${data.assignedDepartment}. Authenticate student PDF resumes, transcripts, CGPA/10th/12th marks, projects, and awards.`
-          : 'Coordinate corporate outreach to bring recruiters on campus, manage end-to-end hiring drives & HR sign-offs, and oversee batch verification readiness.'
+          ? `Authenticate ${data.assignedDepartment} student resumes, transcripts, academic marks, and portfolio claims.`
+          : 'Manage corporate outreach, hiring drives, and cohort verification readiness.'
       }
       headerAction={
         isCampusOfficer ? (
@@ -1865,13 +1827,6 @@ function StaffDashboardView() {
               onClick={() => navigate('/drives?tab=outreach')}
             >
               Corporate Outreach
-            </Button>
-            <Button
-              variant="outline"
-              leftIcon={<Layers className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => navigate('/pipeline')}
-            >
-              Hiring Pipeline
             </Button>
             <Button
               variant="primary"
@@ -2345,7 +2300,7 @@ function AdminDashboardView() {
           Executive Placement <span className="grad">Governance</span>
         </>
       }
-      subtitle="KLE Technological University cohort conversion outcomes, verified credentials, INR CTC benchmarks, and compliance audit activity."
+      subtitle="Cohort conversion outcomes, INR CTC benchmarks, and compliance oversight."
       headerAction={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -2354,20 +2309,6 @@ function AdminDashboardView() {
             onClick={() => navigate('/governance?tab=users&status=pending_approval')}
           >
             Governance ({data.metrics.pendingUserApprovals ?? 0})
-          </Button>
-          <Button
-            variant="outline"
-            leftIcon={<ClipboardCheck className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => navigate('/roster')}
-          >
-            Batch Roster
-          </Button>
-          <Button
-            variant="outline"
-            leftIcon={<Terminal className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => navigate('/platform')}
-          >
-            Platform Studio
           </Button>
           <Button variant="primary" onClick={() => navigate('/roster?tab=analytics')}>
             Cohort Analytics
@@ -2575,7 +2516,7 @@ function AdminDashboardView() {
                 {data.policyConfig && (
                   <Link
                     to="/governance?tab=policy"
-                    className="block font-mono text-[11px] tabular-nums text-[var(--primary)] hover:underline"
+                    className="block font-mono text-xs tabular-nums text-[var(--primary)] hover:underline"
                   >
                     Cap {data.policyConfig.maxActiveApplications} apps · Upgrade ≥{' '}
                     {data.policyConfig.upgradeMultiplier.toFixed(2)}x CTC →
@@ -2594,12 +2535,12 @@ function AdminDashboardView() {
               {data.deletionRequests.length === 0 ? (
                 <Text muted size="xs">No active deletion requests.</Text>
               ) : (
-                <ul className="space-y-2.5">
+                <ul className="divide-y divide-[var(--border)]">
                   {data.deletionRequests.map((req) => (
-                    <li key={req.id}>
+                    <li key={req.id} className="py-1.5 first:pt-0 last:pb-0">
                       <Link
                         to="/governance?tab=deletions"
-                        className="block rounded-[var(--radius-md)] border border-[var(--border)] p-3 transition-colors hover:border-[var(--primary)]/50 hover:bg-[var(--surface-muted)]"
+                        className="block rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-[var(--foreground)]">

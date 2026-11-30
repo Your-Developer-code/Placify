@@ -516,7 +516,7 @@ export function TalentDirectoryPage() {
                       <p className="text-sm font-bold text-[var(--foreground)]">
                         {dossier.profile.cgpa.toFixed(2)} CGPA
                       </p>
-                      <p className="text-[11px] text-[var(--muted-foreground)]">
+                      <p className="text-xs text-[var(--muted-foreground)]">
                         {dossier.profileCompletion.percentage}% complete
                       </p>
                     </div>
@@ -671,7 +671,7 @@ export function TalentDirectoryPage() {
                         <FileText className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
                         {selectedCandidate.profile.resumeDocument.fileName}
                       </p>
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                      <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                         Resume PDF ·{' '}
                         {Math.max(
                           1,
@@ -730,7 +730,7 @@ export function TalentDirectoryPage() {
                         <FileText className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
                         {selectedCandidate.profile.transcriptDocument.fileName}
                       </p>
-                      <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                      <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                         Official Transcript PDF ·{' '}
                         {Math.max(
                           1,
@@ -833,7 +833,7 @@ export function TalentDirectoryPage() {
                       ))}
                     </div>
                     {proj.verificationNote && (
-                      <p className="text-[11px] text-[var(--muted-foreground)]">
+                      <p className="text-xs text-[var(--muted-foreground)]">
                         Stamped by {proj.verifiedByName ?? 'Placement Cell'}: {proj.verificationNote}
                       </p>
                     )}

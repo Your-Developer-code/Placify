@@ -85,7 +85,7 @@ export function Badge({ tone = 'neutral', label, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-semibold tracking-[0.01em] whitespace-nowrap shrink-0',
+        'inline-flex items-center rounded-[var(--radius-sm)] border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0',
         BADGE_CLASSES[tone],
         className,
       )}
@@ -242,7 +242,7 @@ export function Alert({
         <div>
           <p className="font-semibold text-[var(--foreground)]">{title}</p>
           {description && (
-            <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{description}</p>
+            <p className="mt-0.5 text-[13px] text-[var(--muted-foreground)]">{description}</p>
           )}
         </div>
       </div>

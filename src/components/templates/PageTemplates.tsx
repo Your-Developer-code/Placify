@@ -152,7 +152,7 @@ export function MultiStepFormTemplate({
   formContent: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title={title} subtitle={subtitle} />
       <SurfaceCard staggerMs={40}>
         <Stepper steps={steps} activeStepIndex={activeStep} />
@@ -200,7 +200,7 @@ export function PrivacyComplianceTemplate({
   hideHeader?: boolean;
 }) {
   return (
-    <div className={hideHeader ? 'space-y-6' : 'mx-auto max-w-4xl space-y-6'}>
+    <div className="w-full space-y-6">
       {!hideHeader && <PageHeader title={title} subtitle={subtitle} />}
       {consentPanel}
       {exportPanel}
@@ -247,7 +247,7 @@ export function NotificationInboxTemplate({
   inbox: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title={title} subtitle={subtitle} />
       {inbox}
     </div>
@@ -264,7 +264,7 @@ export function AuthLoginTemplate({
   directorySection?: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
         <section
           aria-label="Placify security and architecture overview"
@@ -331,7 +331,7 @@ export function OnboardingWizardTemplate({
   checklistItems: ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title={title} subtitle={subtitle} />
       {progressCard}
       {checklistItems}

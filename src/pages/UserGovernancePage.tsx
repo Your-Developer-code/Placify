@@ -377,7 +377,7 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
         <SurfaceCard staggerMs={90} padding="none" className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-xs font-semibold text-[var(--muted-foreground)]">
                 <tr>
                   <th className="px-4 py-3">Account Holder</th>
                   <th className="px-4 py-3">Role &amp; Affiliation</th>
@@ -403,7 +403,7 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
                           {record.email}
                         </p>
                         {record.rejectionReason && (
-                          <p className="mt-1 text-[11px] text-[var(--error)]">
+                          <p className="mt-1 text-xs text-[var(--error)]">
                             Note: {record.rejectionReason}
                           </p>
                         )}
@@ -412,7 +412,7 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
                         <p className="font-medium text-[var(--foreground)]">
                           {ROLE_LABELS[record.role]}
                         </p>
-                        <p className="text-[11px] text-[var(--muted-foreground)]">
+                        <p className="text-xs text-[var(--muted-foreground)]">
                           {record.companyName
                             ? `${record.companyName}${
                                 record.designation
@@ -431,12 +431,12 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
                       <td className="px-4 py-3.5 align-top space-y-1">
                         <Badge tone={meta.tone} label={meta.label} />
                         {record.reviewedByName && (
-                          <p className="text-[11px] text-[var(--muted-foreground)]">
+                          <p className="text-xs text-[var(--muted-foreground)]">
                             By {record.reviewedByName}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 align-top font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                      <td className="px-4 py-3.5 align-top font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
                         {format(new Date(record.createdAt), 'dd MMM yyyy')}
                       </td>
                       <td className="px-4 py-3.5 align-top">

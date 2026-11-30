@@ -43,6 +43,7 @@ import type {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest, streamGuidanceChat } from '../lib/api-client.ts';
 import { cn } from '../lib/cn.ts';
+import { formatCleanDriveDescription } from '../lib/format-provenance.ts';
 import { formatDriveCompensation } from '../lib/format-inr.ts';
 
 interface ChatThreadMessage {
@@ -798,7 +799,7 @@ export function PlacementGuidancePage({ embedded = false }: { embedded?: boolean
                 </p>
 
                 <p className="text-xs leading-relaxed text-[var(--muted-foreground)] line-clamp-3">
-                  {selectedDrive.description}
+                  {formatCleanDriveDescription(selectedDrive.description, selectedDrive)}
                 </p>
               </div>
             )}

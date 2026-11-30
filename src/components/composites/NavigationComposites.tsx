@@ -76,7 +76,7 @@ export function Stepper({
                 {step.label}
               </p>
               {step.description && (
-                <p className="text-[11px] text-[var(--muted-foreground)]">{step.description}</p>
+                <p className="text-xs text-[var(--muted-foreground)]">{step.description}</p>
               )}
             </div>
           </li>
