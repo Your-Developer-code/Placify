@@ -50,7 +50,7 @@ export function CareerCore3D({
   const animatedReadiness = useCountUp(Math.round(readinessPercent), 950);
   const gradId = useId();
 
-  const circumference = 2 * Math.PI * 48;
+  const circumference = 2 * Math.PI * 46;
   const clamped = Math.max(0, Math.min(100, readinessPercent));
   const strokeDasharray = `${(circumference * (clamped / 100)).toFixed(1)} 999`;
 
@@ -64,10 +64,9 @@ export function CareerCore3D({
       </span>
     </div>
   ) : (
-    <div className="text-center">
+    <div className="flex flex-col items-center justify-center text-center">
       <svg
-        width="112"
-        height="112"
+        className="h-[84px] w-[84px] sm:h-[92px] sm:w-[92px]"
         viewBox="0 0 120 120"
         role="img"
         aria-label={`Readiness ${Math.round(clamped)} percent`}
@@ -78,11 +77,11 @@ export function CareerCore3D({
             <stop offset="100%" stopColor="var(--acc2)" />
           </linearGradient>
         </defs>
-        <circle cx="60" cy="60" r="48" fill="none" stroke="var(--line)" strokeWidth="10" />
+        <circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" strokeWidth="10" />
         <circle
           cx="60"
           cy="60"
-          r="48"
+          r="46"
           fill="none"
           stroke={`url(#${gradId})`}
           strokeWidth="10"
@@ -104,12 +103,19 @@ export function CareerCore3D({
         </text>
       </svg>
       {centerLabel && (
-        <div className="font-mono text-[10px] font-bold tracking-wide text-[var(--foreground)] -mt-1">
+        <div className="mt-1 font-mono text-[10px] font-bold tracking-wide text-[var(--foreground)]">
           {centerLabel}
         </div>
       )}
     </div>
   );
+
+const STAGE_CORNER_POSITIONS = [
+  'top-2.5 left-2.5 sm:top-3 sm:left-3',
+  'top-2.5 right-2.5 sm:top-3 sm:right-3',
+  'bottom-2.5 left-2.5 sm:bottom-3 sm:left-3',
+  'bottom-2.5 right-2.5 sm:bottom-3 sm:right-3',
+] as const;
 
   return (
     <div
@@ -128,22 +134,19 @@ export function CareerCore3D({
         <div className="beam" />
         <div className="beam b2" />
         <div className="plate p4">{topFaceContent}</div>
-
-        {chips.map((chip, idx) => (
-          <span
-            key={`${chip.text}-${idx}`}
-            className="chip3"
-            style={{
-              left: chip.left,
-              top: chip.top,
-              transform: `translateZ(${chip.z}px) rotateZ(38deg) rotateX(-60deg)`,
-              animationDelay: `${chip.delaySec}s`,
-            }}
-          >
-            {chip.text}
-          </span>
-        ))}
       </div>
+
+      {chips.map((chip, idx) => (
+        <span
+          key={`${chip.text}-${idx}`}
+          className={cn('chip3', STAGE_CORNER_POSITIONS[idx % STAGE_CORNER_POSITIONS.length])}
+          style={{
+            animationDelay: `${chip.delaySec}s`,
+          }}
+        >
+          {chip.text}
+        </span>
+      ))}
     </div>
   );
 }

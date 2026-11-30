@@ -37,14 +37,14 @@ export function SearchInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] pl-10 pr-10 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] hover:border-[var(--border-strong)] transition-colors"
+        className="w-full min-h-[44px] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] pl-10 pr-10 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] hover:border-[var(--border-strong)] transition-colors"
       />
       {value.length > 0 && (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Clear search"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-[var(--muted-foreground)] hover:bg-[var(--surface-muted)] cursor-pointer"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-[var(--radius-sm)] p-2 text-[var(--muted-foreground)] hover:bg-[var(--surface-muted)] cursor-pointer"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

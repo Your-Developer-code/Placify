@@ -58,12 +58,15 @@ function shouldUseSslForDatabaseUrl(url: string): boolean | { rejectUnauthorized
 export const createPool = (): Pool => {
   if (!global._postgresPool) {
     const databaseUrl = getDatabaseUrl();
+    const maxPoolSize = Number(process.env.PG_POOL_MAX ?? 25);
     if (databaseUrl) {
       global._postgresPool = new Pool({
         connectionString: databaseUrl,
         ssl: shouldUseSslForDatabaseUrl(databaseUrl),
-        max: 10,
-        connectionTimeoutMillis: 15000,
+        max: Number.isFinite(maxPoolSize) && maxPoolSize > 0 ? maxPoolSize : 25,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 15_000,
+        allowExitOnIdle: true,
       });
     } else {
       global._postgresPool = new Pool({
@@ -72,8 +75,10 @@ export const createPool = (): Pool => {
         user: process.env.SQL_USER,
         password: process.env.SQL_PASSWORD,
         database: process.env.SQL_DB_NAME,
-        max: 10,
-        connectionTimeoutMillis: 15000,
+        max: Number.isFinite(maxPoolSize) && maxPoolSize > 0 ? maxPoolSize : 25,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 15_000,
+        allowExitOnIdle: true,
       });
     }
 

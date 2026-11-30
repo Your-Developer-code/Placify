@@ -19,6 +19,7 @@ import {
   users,
   uxFeedback,
 } from '../../db/schema.ts';
+import { CACHE_KEYS, serverCache } from '../cache.ts';
 import { InternalServerError, NotFoundError } from '../errors.ts';
 import { logger } from '../logger.ts';
 import { getConnectedSseClientCount } from '../realtime/drive-events.ts';
@@ -56,33 +57,39 @@ function toUxFeedbackRecord(row: typeof uxFeedback.$inferSelect): UxFeedbackReco
 }
 
 export async function getPlatformSettingsRecord(): Promise<PlatformSettingsRecord> {
-  try {
-    const rows = await db.select().from(platformSettings).limit(1);
-    if (rows[0]) {
-      return toPlatformSettingsRecord(rows[0]);
-    }
-    const inserted = await db
-      .insert(platformSettings)
-      .values({
-        enableGuidanceBot: true,
-        enableStudentSelfSignup: true,
-        enableRecruiterInvites: true,
-        maintenanceBanner: null,
-        interviewRescheduleCutoffHours: 24,
-        offerValidityDays: 7,
-        updatedByName: 'System Default',
-      })
-      .returning();
-    const created = inserted[0];
-    if (!created) {
-      throw new InternalServerError('Unable to initialize platform settings');
-    }
-    return toPlatformSettingsRecord(created);
-  } catch (err: unknown) {
-    if (err instanceof InternalServerError) throw err;
-    logger.error({ err }, 'Database query failed in getPlatformSettingsRecord');
-    throw new InternalServerError('Unable to load platform settings', { cause: err });
-  }
+  return serverCache.getOrLoad(
+    CACHE_KEYS.PUBLIC_PLATFORM_CONFIG,
+    async () => {
+      try {
+        const rows = await db.select().from(platformSettings).limit(1);
+        if (rows[0]) {
+          return toPlatformSettingsRecord(rows[0]);
+        }
+        const inserted = await db
+          .insert(platformSettings)
+          .values({
+            enableGuidanceBot: true,
+            enableStudentSelfSignup: true,
+            enableRecruiterInvites: true,
+            maintenanceBanner: null,
+            interviewRescheduleCutoffHours: 24,
+            offerValidityDays: 7,
+            updatedByName: 'System Default',
+          })
+          .returning();
+        const created = inserted[0];
+        if (!created) {
+          throw new InternalServerError('Unable to initialize platform settings');
+        }
+        return toPlatformSettingsRecord(created);
+      } catch (err: unknown) {
+        if (err instanceof InternalServerError) throw err;
+        logger.error({ err }, 'Database query failed in getPlatformSettingsRecord');
+        throw new InternalServerError('Unable to load platform settings', { cause: err });
+      }
+    },
+    30_000,
+  );
 }
 
 export async function getPublicPlatformConfig(): Promise<PlatformPublicConfig> {
@@ -138,7 +145,9 @@ export async function updatePlatformSettingsRecord(
     if (!row) {
       throw new InternalServerError('Platform settings update failed');
     }
-    return toPlatformSettingsRecord(row);
+    const record = toPlatformSettingsRecord(row);
+    serverCache.set(CACHE_KEYS.PUBLIC_PLATFORM_CONFIG, record, 30_000);
+    return record;
   } catch (err: unknown) {
     if (err instanceof InternalServerError) throw err;
     logger.error({ err }, 'Database query failed in updatePlatformSettingsRecord');

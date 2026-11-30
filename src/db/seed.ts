@@ -9,12 +9,24 @@ import {
 } from './placify-ground-truth.ts';
 
 let seedInFlightPromise: Promise<void> | null = null;
+let seedCompleted = false;
+
+export function resetSeedCompletionCache(): void {
+  seedCompleted = false;
+}
 
 export async function ensureSeededDatabase(): Promise<void> {
+  if (seedCompleted) {
+    return;
+  }
   if (!seedInFlightPromise) {
-    seedInFlightPromise = runEnsureSeededDatabase().finally(() => {
-      seedInFlightPromise = null;
-    });
+    seedInFlightPromise = runEnsureSeededDatabase()
+      .then(() => {
+        seedCompleted = true;
+      })
+      .finally(() => {
+        seedInFlightPromise = null;
+      });
   }
   await seedInFlightPromise;
 }

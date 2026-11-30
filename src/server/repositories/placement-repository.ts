@@ -54,6 +54,7 @@ import {
   type VerifyPortfolioItemInput,
 } from '../../contracts/index.ts';
 import { db } from '../../db/index.ts';
+import { resolveGenderPortraitForName } from '../../db/kletech-enrichment.ts';
 import { getGroundTruthSeedDataset } from '../../db/placify-ground-truth.ts';
 import {
   applications,
@@ -87,6 +88,7 @@ import {
   verificationDiscrepancies,
 } from '../../db/schema.ts';
 import { normalizeLoginIdentifier, parseStudentUsn } from '../../lib/usn.ts';
+import { CACHE_KEYS, serverCache } from '../cache.ts';
 import {
   BadRequestError,
   ConflictError,
@@ -442,25 +444,31 @@ export async function findRecruiterProfileByUserId(userId: number): Promise<{
 }
 
 export async function findUserByUid(uid: string): Promise<UserSummary | null> {
-  try {
-    const rows = await db
-      .select()
-      .from(users)
-      .where(and(eq(users.uid, uid), isNull(users.deletedAt)))
-      .limit(1);
-    const first = rows[0];
-    if (!first) {
-      return null;
-    }
-    if (first.role === 'recruiter') {
-      const rp = await findRecruiterProfileByUserId(first.id);
-      return toUserSummary(first, rp?.companyName ?? null);
-    }
-    return toUserSummary(first);
-  } catch (err: unknown) {
-    logger.error({ err, uid }, 'Database query failed in findUserByUid');
-    throw new InternalServerError('Unable to load user profile', { cause: err });
-  }
+  return serverCache.getOrLoad(
+    `${CACHE_KEYS.USER_UID_PREFIX}${uid}`,
+    async () => {
+      try {
+        const rows = await db
+          .select()
+          .from(users)
+          .where(and(eq(users.uid, uid), isNull(users.deletedAt)))
+          .limit(1);
+        const first = rows[0];
+        if (!first) {
+          return null;
+        }
+        if (first.role === 'recruiter') {
+          const rp = await findRecruiterProfileByUserId(first.id);
+          return toUserSummary(first, rp?.companyName ?? null);
+        }
+        return toUserSummary(first);
+      } catch (err: unknown) {
+        logger.error({ err, uid }, 'Database query failed in findUserByUid');
+        throw new InternalServerError('Unable to load user profile', { cause: err });
+      }
+    },
+    10_000,
+  );
 }
 
 export async function upsertFirebaseUser(params: {
@@ -518,7 +526,9 @@ export async function upsertFirebaseUser(params: {
     }
 
     const rp = userRow.role === 'recruiter' ? await findRecruiterProfileByUserId(userRow.id) : null;
-    return toUserSummary(userRow, rp?.companyName ?? null);
+    const summary = toUserSummary(userRow, rp?.companyName ?? null);
+    serverCache.set(`${CACHE_KEYS.USER_UID_PREFIX}${userRow.uid}`, summary, 10_000);
+    return summary;
   } catch (err: unknown) {
     if (err instanceof InternalServerError) {
       throw err;
@@ -607,7 +617,7 @@ export async function createRegisteredUser(params: {
         role: params.role,
         accountStatus,
         assignedDepartment: params.role === 'staff' ? params.department : null,
-        avatarUrl: null,
+        avatarUrl: resolveGenderPortraitForName(params.fullName, params.fullName.length),
       })
       .returning();
 
@@ -713,6 +723,7 @@ export async function changeUserPassword(
         updatedAt: new Date(),
       })
       .where(eq(users.id, userId));
+    serverCache.invalidatePrefix(CACHE_KEYS.USER_UID_PREFIX);
   } catch (err: unknown) {
     if (err instanceof NotFoundError || err instanceof UnauthorizedError) {
       throw err;
@@ -2256,8 +2267,11 @@ export async function updateDriveRecord(
 }
 
 export async function getPastAnalyticsSummary(): Promise<PastAnalyticsSummary> {
-  try {
-    const dataset = getGroundTruthSeedDataset();
+  return serverCache.getOrLoad(
+    CACHE_KEYS.PAST_ANALYTICS,
+    async () => {
+      try {
+        const dataset = getGroundTruthSeedDataset();
     const [companyRows, hireRows, experienceRows, driveRows, appRows, offerRows] = await Promise.all([
       db.select().from(companies).orderBy(companies.name),
       db.select().from(historicalHires).orderBy(desc(historicalHires.academicYear)),
@@ -2562,6 +2576,9 @@ export async function getPastAnalyticsSummary(): Promise<PastAnalyticsSummary> {
     logger.error({ err }, 'Database query failed in getPastAnalyticsSummary');
     throw new InternalServerError('Unable to compute past placement analytics', { cause: err });
   }
+    },
+    30_000,
+  );
 }
 
 export async function createInterviewExperienceRecord(
@@ -3561,6 +3578,7 @@ export async function updateDeletionRequestStatusRecord(
           updatedAt: now,
         })
         .where(eq(users.id, row.userId));
+      serverCache.invalidatePrefix(CACHE_KEYS.USER_UID_PREFIX);
     }
 
     const userRows = await db.select().from(users).where(eq(users.id, row.userId)).limit(1);
@@ -3752,7 +3770,6 @@ export async function getStudentDashboardData(userId: number): Promise<StudentDa
 
   const [
     policy,
-    appsPage,
     allMyApps,
     allDrives,
     myOffers,
@@ -3763,7 +3780,6 @@ export async function getStudentDashboardData(userId: number): Promise<StudentDa
     userRows,
   ] = await Promise.all([
     getActivePlacementPolicy(),
-    listApplications({ page: 1, pageSize: 5 }, profile.id),
     listApplications({ page: 1, pageSize: 100 }, profile.id),
     listDrives(userId),
     listOffers(profile.id),
@@ -3838,7 +3854,7 @@ export async function getStudentDashboardData(userId: number): Promise<StudentDa
       status,
       count,
     })),
-    recentApplications: appsPage.items,
+    recentApplications: allMyApps.items.slice(0, 5),
     upcomingDrives: eligibleDrives.slice(0, 6),
     bookmarkedDrives: openDrives.filter((drive) => Boolean(drive.isBookmarked)),
     upcomingInterviewList: upcomingInterviewList.slice(0, 4),
@@ -4196,6 +4212,8 @@ export async function getPlacementRoster(filters?: {
   search?: string;
   outcome?: string;
   company?: string;
+  page?: number;
+  pageSize?: number;
 }): Promise<PlacementRosterResponse> {
   try {
     const effectiveDepartment =
@@ -4443,10 +4461,18 @@ export async function getPlacementRoster(filters?: {
           a.rollNumber.localeCompare(b.rollNumber),
       );
 
+    const pagedItems =
+      filters?.page && filters?.pageSize
+        ? filtered.slice(
+            Math.max(0, (filters.page - 1) * filters.pageSize),
+            Math.max(0, (filters.page - 1) * filters.pageSize) + filters.pageSize,
+          )
+        : filtered;
+
     return {
       assignedDepartment: filters?.departmentScope ?? null,
       summary,
-      items: filtered,
+      items: pagedItems,
     };
   } catch (err: unknown) {
     logger.error({ err }, 'Database query failed in getPlacementRoster');

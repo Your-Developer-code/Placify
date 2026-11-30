@@ -21,6 +21,7 @@ import {
   type VerificationStatus,
 } from '../../contracts/index.ts';
 import { cn } from '../../lib/cn.ts';
+import { formatCleanNotes, formatCleanStaffTitle } from '../../lib/format-provenance.ts';
 import {
   Avatar,
   Badge,
@@ -269,7 +270,7 @@ export function NotificationBellPopover({
                     >
                       <p className="text-xs font-semibold text-[var(--foreground)]">{item.title}</p>
                       <p className="mt-0.5 text-xs text-[var(--muted-foreground)] line-clamp-2">
-                        {item.message}
+                        {formatCleanNotes(item.message)}
                       </p>
                     </button>
                   </div>
@@ -446,7 +447,7 @@ export function UserAvatarMenu({
         <p className="text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
           {user.companyName
             ? `${user.companyName} · Recruiter`
-            : user.staffTitle ?? ROLE_LABELS[user.role]}
+            : formatCleanStaffTitle(user.staffTitle, ROLE_LABELS[user.role])}
         </p>
       </div>
       <Button

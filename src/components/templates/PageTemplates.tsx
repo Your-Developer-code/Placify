@@ -56,7 +56,7 @@ export function DashboardOverviewTemplate({
   balancedGrid?: boolean;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {heroSlot ?? (title && subtitle ? (
         <PageHeader title={title} subtitle={subtitle} eyebrow={eyebrow} action={headerAction} />
       ) : null)}
@@ -67,17 +67,17 @@ export function DashboardOverviewTemplate({
       {secondarySection ? (
         balancedGrid ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
-            <div className="space-y-6">{primarySection}</div>
-            <div className="space-y-6">{secondarySection}</div>
+            <div className="min-w-0 space-y-6">{primarySection}</div>
+            <div className="min-w-0 space-y-6">{secondarySection}</div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-8 space-y-6">{primarySection}</div>
-            <div className="lg:col-span-4 space-y-6">{secondarySection}</div>
+            <div className="min-w-0 lg:col-span-8 space-y-6">{primarySection}</div>
+            <div className="min-w-0 lg:col-span-4 space-y-6">{secondarySection}</div>
           </div>
         )
       ) : (
-        <div className="space-y-6">{primarySection}</div>
+        <div className="min-w-0 space-y-6">{primarySection}</div>
       )}
     </div>
   );

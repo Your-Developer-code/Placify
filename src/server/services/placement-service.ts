@@ -108,6 +108,7 @@ import {
   revokeStudentWaiverRecord,
   updatePlacementPolicyRecord,
 } from './policy-engine.ts';
+import { CACHE_KEYS, serverCache } from '../cache.ts';
 import {
   BadRequestError,
   ConflictError,
@@ -471,6 +472,7 @@ export async function createDriveService(
     throw new BadRequestError('Maximum compensation cannot be lower than minimum compensation');
   }
   const created = await createDriveRecord(input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   broadcastDriveEvent({
     type: 'drive:created',
@@ -517,6 +519,7 @@ export async function updateDriveService(
   }
 
   const updated = await updateDriveRecord(driveId, input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   broadcastDriveEvent({
     type: 'drive:updated',
@@ -555,6 +558,7 @@ export async function createCompanyService(
     );
   }
   const created = await createCompanyRecord(input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
   await recordAuditLog({
     actor,
     action: 'COMPANY_CREATED',
@@ -587,6 +591,7 @@ export async function updateCompanyService(
     }
   }
   const updated = await updateCompanyRecord(companyId, input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
   await recordAuditLog({
     actor,
     action: 'COMPANY_UPDATED',
@@ -604,7 +609,9 @@ export async function getPastAnalyticsService(): Promise<PastAnalyticsSummary> {
 export async function createInterviewExperienceService(
   input: CreateInterviewExperienceInput,
 ): Promise<InterviewExperienceRecord> {
-  return createInterviewExperienceRecord(input);
+  const created = await createInterviewExperienceRecord(input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
+  return created;
 }
 
 export async function listApplicationsService(
@@ -761,6 +768,7 @@ export async function submitApplicationService(
   };
 
   const created = await insertApplication(profile.id, input, profile.resumeUrl, eligibilitySnapshot);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   await createNotificationRecord({
     userId: user.id,
@@ -816,6 +824,7 @@ export async function updateApplicationStatusService(
     input.status,
     input.staffNotes,
   );
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   const studentUserId = await findStudentUserId(existing.studentId);
   if (studentUserId !== null) {
@@ -858,6 +867,7 @@ export async function withdrawApplicationService(
   }
 
   await softDeleteApplicationRecord(applicationId);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   await recordAuditLog({
     actor: user,
@@ -1185,6 +1195,7 @@ export async function issueOfferService(
   }
 
   const created = await insertOffer(application, input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
   const studentUserId = await findStudentUserId(application.studentId);
   if (studentUserId !== null) {
     const lpa = (created.packageAmount / 100_000).toFixed(2);
@@ -1257,7 +1268,9 @@ export async function respondOfferService(
     }
   }
 
-  return updateOfferStatusRecord(offerId, input.status);
+  const updated = await updateOfferStatusRecord(offerId, input.status);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
+  return updated;
 }
 
 export async function extendOfferValidityService(
@@ -1503,6 +1516,8 @@ export async function getPlacementRosterService(
     search?: string;
     outcome?: string;
     company?: string;
+    page?: number;
+    pageSize?: number;
   },
 ): Promise<PlacementRosterResponse> {
   const departmentScope = resolveStaffDepartmentScope(user);
@@ -1512,6 +1527,8 @@ export async function getPlacementRosterService(
     search: filters?.search,
     outcome: filters?.outcome,
     company: filters?.company,
+    page: filters?.page,
+    pageSize: filters?.pageSize,
   });
 }
 
@@ -1655,6 +1672,7 @@ export async function bulkUpdateApplicationStatusService(
   }
 
   if (succeededIds.length > 0) {
+    serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
     await recordAuditLog({
       actor,
       action: 'APPLICATIONS_BULK_UPDATED',
@@ -1872,6 +1890,7 @@ export async function bulkIssueOffersService(
   }
 
   if (succeededIds.length > 0) {
+    serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
     const lpa = (input.packageAmount / 100_000).toFixed(2);
     await recordAuditLog({
       actor,
@@ -2452,6 +2471,8 @@ export async function listAdminUsersService(filters?: {
   status?: string;
   role?: string;
   search?: string;
+  page?: number;
+  pageSize?: number;
 }): Promise<AdminUserRecord[]> {
   return listAdminUsers(filters);
 }
@@ -2680,6 +2701,7 @@ export async function convertOutreachToDriveService(
     throw new BadRequestError('Maximum compensation cannot be lower than minimum compensation');
   }
   const result = await convertOutreachToDriveRecord(outreachId, input);
+  serverCache.invalidate(CACHE_KEYS.PAST_ANALYTICS);
 
   broadcastDriveEvent({
     type: 'drive:created',

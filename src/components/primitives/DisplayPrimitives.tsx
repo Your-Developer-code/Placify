@@ -73,15 +73,6 @@ const BADGE_CLASSES: Readonly<Record<SemanticTone, string>> = {
   info: 'bg-[var(--info-surface)] text-[var(--info)] border-[var(--info-border)]',
 };
 
-const DOT_CLASSES: Readonly<Record<SemanticTone, string>> = {
-  neutral: 'bg-[var(--muted-foreground)]',
-  primary: 'bg-[var(--primary)]',
-  success: 'bg-[var(--success)]',
-  warning: 'bg-[var(--warning)]',
-  error: 'bg-[var(--error)]',
-  info: 'bg-[var(--info)]',
-};
-
 function ToneIcon({ tone }: { tone: SemanticTone }) {
   if (tone === 'success') return <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
   if (tone === 'warning') return <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
@@ -94,15 +85,11 @@ export function Badge({ tone = 'neutral', label, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap shrink-0',
+        'inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-semibold tracking-[0.01em] whitespace-nowrap shrink-0',
         BADGE_CLASSES[tone],
         className,
       )}
     >
-      <span
-        className={cn('h-2 w-2 rounded-full shrink-0', DOT_CLASSES[tone])}
-        aria-hidden="true"
-      />
       <span>{label}</span>
     </span>
   );

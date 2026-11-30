@@ -474,6 +474,8 @@
 }
 
 .stage {
+  position: relative;
+  overflow: hidden;
   perspective: 1100px;
   height: 360px;
   display: grid;
@@ -482,7 +484,7 @@
 
 @media (max-width: 640px) {
   .stage {
-    height: 310px;
+    height: 372px;
   }
 }
 
@@ -490,6 +492,7 @@
   position: relative;
   width: 224px;
   height: 224px;
+  margin-top: 44px;
   transform-style: preserve-3d;
   transform: rotateX(calc(60deg + var(--px, 0deg))) rotateZ(calc(-38deg + var(--py, 0deg)));
   transition: transform 0.2s ease-out;
@@ -497,8 +500,9 @@
 
 @media (max-width: 640px) {
   .core {
-    width: 186px;
-    height: 186px;
+    width: 150px;
+    height: 150px;
+    margin-top: 58px;
   }
 }
 
@@ -631,11 +635,12 @@
 
 .chip3 {
   position: absolute;
-  padding: 5px 11px;
-  border-radius: 12px;
+  z-index: 20;
+  padding: 5px 10px;
+  border-radius: 8px;
   background: var(--glass2);
   border: 1px solid var(--acc);
-  box-shadow: 0 0 18px var(--glow);
+  box-shadow: 0 4px 14px var(--glow);
   font-size: 11px;
   font-weight: 700;
   color: var(--fg);
@@ -948,7 +953,7 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--glass2);
 }
@@ -970,7 +975,7 @@
   font-size: 0.8125rem;
   font-weight: 500;
   padding: 7px 14px;
-  border-radius: 12px;
+  border-radius: 9px;
   cursor: pointer;
   min-height: 40px;
   white-space: nowrap;

@@ -26,6 +26,7 @@ import { useAuth } from '../contexts/AuthContext.tsx';
 import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
 import { apiRequest, fetchProtectedBlobUrl } from '../lib/api-client.ts';
+import { formatCleanProfileBio } from '../lib/format-provenance.ts';
 import {
   FilterToolbar,
   ModalDialog,
@@ -521,9 +522,9 @@ export function TalentDirectoryPage() {
                     </div>
                   </div>
 
-                  {dossier.profile.bio && (
+                  {formatCleanProfileBio(dossier.profile.bio) && (
                     <Text muted size="xs">
-                      {dossier.profile.bio}
+                      {formatCleanProfileBio(dossier.profile.bio)}
                     </Text>
                   )}
 

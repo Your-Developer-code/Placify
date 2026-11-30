@@ -5,6 +5,7 @@ export interface PlacifyLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showWordmark?: boolean;
   campusEdition?: boolean;
+  inlineCampus?: boolean;
   className?: string;
 }
 
@@ -30,6 +31,7 @@ export function PlacifyLogo({
   size = 'md',
   showWordmark = true,
   campusEdition = false,
+  inlineCampus = false,
   className,
 }: PlacifyLogoProps) {
   const [imgError, setImgError] = useState(false);
@@ -61,19 +63,35 @@ export function PlacifyLogo({
 
       {showWordmark &&
         (campusEdition ? (
-          <span className="flex flex-col leading-none">
-            <span
-              className={cn(
-                'font-[var(--font-display)] font-bold tracking-tight text-[var(--foreground)] whitespace-nowrap leading-none',
-                CAMPUS_TITLE_SIZES[size],
-              )}
-            >
-              Placify
+          inlineCampus ? (
+            <span className="inline-flex items-baseline gap-1.5 leading-none">
+              <span
+                className={cn(
+                  'font-[var(--font-display)] font-bold tracking-tight text-[var(--foreground)] whitespace-nowrap leading-none',
+                  CAMPUS_TITLE_SIZES[size],
+                )}
+              >
+                Placify
+              </span>
+              <span className="hidden sm:inline text-[11px] font-medium text-[var(--muted-foreground)] whitespace-nowrap leading-none">
+                · KLE Tech
+              </span>
             </span>
-            <span className="mt-1 text-[10px] font-semibold tracking-[0.04em] text-[var(--muted-foreground)] whitespace-nowrap leading-none">
-              KLE Tech · Hubballi
+          ) : (
+            <span className="flex flex-col leading-none">
+              <span
+                className={cn(
+                  'font-[var(--font-display)] font-bold tracking-tight text-[var(--foreground)] whitespace-nowrap leading-none',
+                  CAMPUS_TITLE_SIZES[size],
+                )}
+              >
+                Placify
+              </span>
+              <span className="mt-1 text-[10px] font-semibold tracking-[0.04em] text-[var(--muted-foreground)] whitespace-nowrap leading-none">
+                KLE Tech · Hubballi
+              </span>
             </span>
-          </span>
+          )
         ) : (
           <span
             className={cn(

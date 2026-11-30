@@ -660,6 +660,15 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS drive_roster_signoffs_drive_idx ON drive_roster_signoffs (drive_id);`,
   `CREATE INDEX IF NOT EXISTS drive_roster_signoffs_created_idx ON drive_roster_signoffs (created_at);`,
+
+  // Composite & partial high-concurrency indexes
+  `CREATE INDEX IF NOT EXISTS applications_student_active_idx ON applications (student_id, status) WHERE deleted_at IS NULL;`,
+  `CREATE INDEX IF NOT EXISTS applications_drive_active_idx ON applications (drive_id, status) WHERE deleted_at IS NULL;`,
+  `CREATE INDEX IF NOT EXISTS offers_student_status_idx ON offers (student_id, status);`,
+  `CREATE INDEX IF NOT EXISTS notifications_user_read_created_idx ON notifications (user_id, read_at, created_at DESC);`,
+  `CREATE INDEX IF NOT EXISTS drives_status_deadline_idx ON drives (status, deadline);`,
+  `CREATE INDEX IF NOT EXISTS students_grad_dept_idx ON students (graduation_year, department);`,
+  `CREATE INDEX IF NOT EXISTS interviews_drive_status_idx ON interviews (drive_id, status);`,
   ...ROADMAP_DDL_STATEMENTS,
 ];
 

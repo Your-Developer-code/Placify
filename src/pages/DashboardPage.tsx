@@ -48,6 +48,11 @@ import {
   formatOfferCompensation,
 } from '../lib/format-inr.ts';
 import {
+  formatCleanCompanyOverview,
+  formatCleanDesignation,
+  formatCleanNotes,
+} from '../lib/format-provenance.ts';
+import {
   AreaLineTrendChart,
   ChartTableCard,
   CompensationTierBadge,
@@ -356,15 +361,15 @@ function StudentDashboardView() {
             chips={[
               {
                 text: `CGPA ${data.profile.cgpa.toFixed(2)}`,
-                left: '-14%',
-                top: '-6%',
+                left: '-4%',
+                top: '-2%',
                 z: 105,
                 delaySec: 0,
               },
               {
                 text: `Verified ×${data.metrics.verifiedProjects}`,
-                left: '74%',
-                top: '4%',
+                left: '64%',
+                top: '2%',
                 z: 118,
                 delaySec: -1.1,
               },
@@ -373,8 +378,8 @@ function StudentDashboardView() {
                   bestUpcomingCtc > 0
                     ? `Top ${formatLpa(bestUpcomingCtc)}`
                     : `${data.metrics.eligibleDrives} Eligible`,
-                left: '-10%',
-                top: '76%',
+                left: '-2%',
+                top: '70%',
                 z: 96,
                 delaySec: -2.2,
               },
@@ -382,8 +387,8 @@ function StudentDashboardView() {
                 text: data.policySnapshot
                   ? `${tierLabel} · ${data.policySnapshot.activeApplicationsCount}/${data.policySnapshot.effectiveApplicationCap}`
                   : tierLabel,
-                left: '64%',
-                top: '82%',
+                left: '56%',
+                top: '72%',
                 z: 110,
                 delaySec: -3.1,
               },
@@ -717,17 +722,17 @@ function StudentDashboardView() {
                 </Link>
               </div>
 
-              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)] space-y-1.5">
+              <div className="border-t border-[var(--border)] pt-2.5 text-xs text-[var(--muted-foreground)] space-y-1.5">
                 <Link
                   to="/roadmap"
-                  className="block rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                  className="block rounded-[var(--radius-sm)] px-2 py-1.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
                 >
                   <span className="font-semibold text-[var(--foreground)]">Vikas Training →</span>{' '}
                   {campusTrends.trainingVikas}
                 </Link>
                 <Link
                   to="/profile?tab=portfolio"
-                  className="block rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
+                  className="block rounded-[var(--radius-sm)] px-2 py-1.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]"
                 >
                   <span className="font-semibold text-[var(--foreground)]">Project Ladder →</span>{' '}
                   {campusTrends.projectLadder}
@@ -1048,7 +1053,7 @@ function StudentDashboardView() {
                     <span className="text-xs text-[var(--muted-foreground)]">
                       {r.departmentsPublished.length > 0
                         ? r.departmentsPublished.join(', ')
-                        : 'Unpublished (synthetic cohort)'}
+                        : 'Not Published'}
                     </span>
                   ),
                 },
@@ -1196,12 +1201,12 @@ function StudentDashboardView() {
                   No applications submitted yet. Browse eligible drives to start your pipeline.
                 </Text>
               ) : (
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                <div className="divide-y divide-[var(--border)] text-xs">
                   {data.applicationStageBreakdown.map((stage) => (
                     <Link
                       key={stage.status}
                       to={`/pipeline?tab=applications&status=${encodeURIComponent(stage.status)}`}
-                      className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                     >
                       <span className="font-medium text-[var(--foreground)]">
                         {formatStageLabel(stage.status)}
@@ -1251,7 +1256,7 @@ function StudentDashboardView() {
                           />
                         </div>
                         <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
-                          {ann.message}
+                          {formatCleanNotes(ann.message)}
                         </p>
                       </Link>
                     </li>
@@ -1368,7 +1373,7 @@ function RecruiterDashboardView() {
           {data.companyName} <span className="grad">Hiring Portal</span>
         </>
       }
-      subtitle={`${data.designation} · Inspect college-verified student portfolios, schedule rounds, and manage applicants.`}
+      subtitle={`${formatCleanDesignation(data.designation, data.companyName)} · Inspect college-verified student portfolios, schedule rounds, and manage applicants.`}
       headerAction={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -1559,10 +1564,10 @@ function RecruiterDashboardView() {
                     Filter pool
                   </Link>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                <div className="divide-y divide-[var(--border)] text-xs">
                   <Link
                     to="/talent?eligibility=unplaced"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <span className="text-[var(--muted-foreground)]">Unplaced &amp; Open</span>
                     <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
@@ -1571,7 +1576,7 @@ function RecruiterDashboardView() {
                   </Link>
                   <Link
                     to="/talent?eligibility=upgrade_eligible"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <span className="text-[var(--muted-foreground)]">Upgrade Eligible</span>
                     <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
@@ -1580,7 +1585,7 @@ function RecruiterDashboardView() {
                   </Link>
                   <Link
                     to="/talent"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <span className="text-[var(--muted-foreground)]">Total Consenting Pool</span>
                     <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
@@ -1598,10 +1603,10 @@ function RecruiterDashboardView() {
                   Offers &amp; Pipeline →
                 </Link>
               </div>
-              <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+              <div className="divide-y divide-[var(--border)] text-xs">
                 <Link
                   to="/talent?shortlisted=1"
-                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
                     <Bookmark className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
@@ -1613,7 +1618,7 @@ function RecruiterDashboardView() {
                 </Link>
                 <Link
                   to="/talent"
-                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
                     <Send className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
@@ -1625,7 +1630,7 @@ function RecruiterDashboardView() {
                 </Link>
                 <Link
                   to="/pipeline?tab=offers"
-                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                 >
                   <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
                     <Award className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
@@ -1661,12 +1666,12 @@ function RecruiterDashboardView() {
                     Funnel view →
                   </button>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                <div className="divide-y divide-[var(--border)] text-xs">
                   {data.pipelineBreakdown.map((stage) => (
                     <Link
                       key={stage.status}
                       to={`/pipeline?tab=applications&status=${encodeURIComponent(stage.status)}`}
-                      className="flex items-center justify-between px-3.5 py-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                     >
                       <StatusBadge status={stage.status as ApplicationStatus} />
                       <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
@@ -1691,7 +1696,7 @@ function RecruiterDashboardView() {
                 </div>
                 <Heading level={3}>{data.companyProfile.name}</Heading>
                 <Text muted size="xs">
-                  {data.companyProfile.overview}
+                  {formatCleanCompanyOverview(data.companyProfile.overview, data.companyProfile)}
                 </Text>
                 <p className="text-xs font-medium text-[var(--foreground)]">
                   HQ: {data.companyProfile.headquarters} · {data.companyProfile.tier}
@@ -2195,7 +2200,7 @@ function StaffDashboardView() {
                           />
                         </div>
                         <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
-                          {ann.message}
+                          {formatCleanNotes(ann.message)}
                         </p>
                       </Link>
                     </li>
@@ -2538,10 +2543,10 @@ function AdminDashboardView() {
                     Policy &amp; Waivers →
                   </Link>
                 </div>
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                <div className="divide-y divide-[var(--border)] text-xs">
                   <Link
                     to="/roster?tab=offers&tier=standard"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <CompensationTierBadge tier="standard" />
                     <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
@@ -2550,7 +2555,7 @@ function AdminDashboardView() {
                   </Link>
                   <Link
                     to="/roster?tab=offers&tier=dream"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <CompensationTierBadge tier="dream" />
                     <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
@@ -2559,7 +2564,7 @@ function AdminDashboardView() {
                   </Link>
                   <Link
                     to="/roster?tab=offers&tier=super_dream"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    className="flex items-center justify-between rounded-[var(--radius-sm)] px-2 py-2.5 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
                   >
                     <CompensationTierBadge tier="super_dream" />
                     <span className="font-mono font-semibold tabular-nums text-[var(--success)]">

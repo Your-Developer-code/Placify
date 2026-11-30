@@ -25,6 +25,7 @@ import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
 import { ApiClientError, apiRequest, getInMemoryAuthToken } from '../lib/api-client.ts';
 import { formatLpa } from '../lib/format-inr.ts';
+import { formatCleanNotes } from '../lib/format-provenance.ts';
 import {
   ConfirmationModal,
   DataTable,
@@ -1005,9 +1006,10 @@ export function ApplicationsPage({ embedded = false }: { embedded?: boolean } = 
                 title={
                   selectedApp.status === 'rejected' ? 'Application Closed' : 'Application Withdrawn'
                 }
-                description={
-                  selectedApp.staffNotes ?? 'No further stage transitions for this submission.'
-                }
+                description={formatCleanNotes(
+                  selectedApp.staffNotes,
+                  'No further stage transitions for this submission.',
+                )}
               />
             ) : (
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 space-y-2">
@@ -1025,7 +1027,9 @@ export function ApplicationsPage({ embedded = false }: { embedded?: boolean } = 
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
                 Candidate Statement
               </h3>
-              <Text className="mt-1.5">{selectedApp.coverNote ?? 'No cover note provided.'}</Text>
+              <Text className="mt-1.5">
+                {formatCleanNotes(selectedApp.coverNote, 'No cover note provided.')}
+              </Text>
             </div>
 
             <Divider />
@@ -1046,7 +1050,10 @@ export function ApplicationsPage({ embedded = false }: { embedded?: boolean } = 
                     id: 'updated',
                     title: `Current Stage: ${selectedApp.status.replace(/_/g, ' ')}`,
                     timestamp: format(new Date(selectedApp.updatedAt), 'dd MMM yyyy HH:mm'),
-                    detail: selectedApp.staffNotes ?? 'Awaiting next reviewer update.',
+                    detail: formatCleanNotes(
+                      selectedApp.staffNotes,
+                      'Awaiting next reviewer update.',
+                    ),
                   },
                 ]}
               />

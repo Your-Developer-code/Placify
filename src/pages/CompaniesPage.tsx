@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
+import { formatCleanCompanyOverview } from '../lib/format-provenance.ts';
 import { ModalDialog, SearchInput, useToast } from '../components/composites/index.ts';
 import {
   Alert,
@@ -332,7 +333,9 @@ export function CompaniesPage({ embedded = false }: { embedded?: boolean } = {})
                   )}
                 </div>
 
-                <p className="text-sm text-[var(--foreground)] leading-relaxed">{company.overview}</p>
+                <p className="text-sm text-[var(--foreground)] leading-relaxed">
+                  {formatCleanCompanyOverview(company.overview, company)}
+                </p>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
                   <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-2.5">

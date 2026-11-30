@@ -23,6 +23,7 @@ import {
   type UserSummary,
 } from '../../contracts/index.ts';
 import { db } from '../../db/index.ts';
+import { resolveGenderPortraitForName } from '../../db/kletech-enrichment.ts';
 import {
   applications,
   auditLogs,
@@ -843,7 +844,7 @@ export async function bulkImportStudentsFromCsv(params: {
           fullName,
           passwordHash: hashPassword(tempPassword),
           role: 'student',
-          avatarUrl: null,
+          avatarUrl: resolveGenderPortraitForName(fullName, i),
         })
         .returning();
 

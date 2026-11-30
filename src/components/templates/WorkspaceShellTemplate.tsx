@@ -10,12 +10,12 @@ import {
   KeyRound,
   LayoutDashboard,
   LogIn,
-  LogOut,
   Menu,
   MessageSquarePlus,
   Monitor,
   Moon,
   MoreHorizontal,
+  Search,
   Shield,
   Sliders,
   Sun,
@@ -24,7 +24,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   changePasswordSchema,
@@ -38,8 +38,10 @@ import { useTheme } from '../../contexts/ThemeContext.tsx';
 import { useDriveStream } from '../../hooks/useDriveStream.ts';
 import { apiRequest } from '../../lib/api-client.ts';
 import { cn } from '../../lib/cn.ts';
+import { formatCleanStaffTitle } from '../../lib/format-provenance.ts';
 import {
   Breadcrumbs,
+  CommandPalette,
   ModalDialog,
   NotificationBellPopover,
   ROLE_LABELS,
@@ -217,6 +219,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
 
 export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -230,6 +233,18 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!user) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user]);
 
   useDriveStream(Boolean(user));
 
@@ -390,7 +405,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
               <p className="truncate text-[11px] text-[var(--muted-foreground)]">
                 {user.companyName
                   ? `${user.companyName} · Recruiter`
-                  : user.staffTitle ?? ROLE_LABELS[user.role]}
+                  : formatCleanStaffTitle(user.staffTitle, ROLE_LABELS[user.role])}
               </p>
               {user.assignedDepartment && (
                 <p className="truncate text-[10px] font-medium text-[var(--primary)]">
@@ -426,19 +441,6 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
                 }}
               >
                 Change Password
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                isLoading={isSubmitting}
-                leftIcon={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
-                onClick={() => {
-                  onNavigate?.();
-                  void handleSignOut();
-                }}
-              >
-                Sign Out
               </Button>
             </div>
           </>
@@ -514,7 +516,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
               to={user ? '/' : '/login'}
               className="inline-flex items-center gap-2.5 rounded-[var(--radius-sm)] shrink-0"
             >
-              <PlacifyLogo size="sm" campusEdition />
+              <PlacifyLogo size="sm" campusEdition inlineCampus />
             </NavLink>
 
             <div className="hidden sm:block border-l border-[var(--border)] pl-3 min-w-0">
@@ -525,35 +527,38 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {isPublicAuthCanvas && (
               <nav aria-label="Authentication navigation" className="hidden md:flex items-center gap-1.5 mr-1">
-                <NavLink
-                  to="/login"
-                  className={({ isActive }) =>
-                    cn(
-                      'inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap',
-                      isActive
-                        ? 'bg-[var(--accent-surface)] text-[var(--primary)] border border-[var(--primary)]/35'
-                        : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-muted)]',
-                    )
-                  }
-                >
-                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign In</span>
-                </NavLink>
-                <NavLink
-                  to="/register"
-                  className={({ isActive }) =>
-                    cn(
-                      'inline-flex items-center gap-1.5 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap',
-                      isActive
-                        ? 'bg-[var(--accent-surface)] text-[var(--primary)] border border-[var(--primary)]/35'
-                        : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--surface-muted)]',
-                    )
-                  }
-                >
-                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Create Account</span>
-                </NavLink>
+                {location.pathname === '/register' ? (
+                  <NavLink
+                    to="/login"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign In</span>
+                  </NavLink>
+                ) : (
+                  <NavLink
+                    to="/register"
+                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors whitespace-nowrap"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Create Account</span>
+                  </NavLink>
+                )}
               </nav>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open quick navigation palette"
+                className="hidden md:inline-flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs text-[var(--muted-foreground)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Quick Jump</span>
+                <kbd className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px]">
+                  ⌘K
+                </kbd>
+              </button>
             )}
             {user && (
               <div className="hidden lg:block">
@@ -576,12 +581,14 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
                 isUpdating={markReadMutation.isPending || markAllReadMutation.isPending}
               />
             )}
-            <UserAvatarMenu
-              user={user}
-              isBusy={isSubmitting}
-              onSignIn={() => navigate('/login')}
-              onLogout={() => void handleSignOut()}
-            />
+            {!isPublicAuthCanvas && (
+              <UserAvatarMenu
+                user={user}
+                isBusy={isSubmitting}
+                onSignIn={() => navigate('/login')}
+                onLogout={() => void handleSignOut()}
+              />
+            )}
           </div>
         </div>
       </header>
@@ -623,7 +630,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
       {/* Mobile Floating Glass Bottom Tabbar (< 768px): 4 Core Tabs + More Drawer */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed left-2 right-2 bottom-[calc(8px+env(safe-area-inset-bottom,0px))] z-[var(--z-sticky)] flex items-center gap-1 rounded-[20px] p-1.5 glass-card"
+        className="md:hidden !fixed left-2 right-2 bottom-[calc(8px+env(safe-area-inset-bottom,0px))] z-[var(--z-sticky)] flex items-center gap-1 rounded-[16px] p-1.5 glass-card"
       >
         {mobileCoreLinks.map((entry) => {
           const shortLabel = entry.mobileLabel ?? entry.label;
@@ -634,7 +641,7 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
               end={entry.to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-1 flex-col items-center justify-center gap-1 rounded-[14px] px-2 py-1.5 min-h-[48px] text-[11px] font-medium transition-all',
+                  'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] px-1.5 py-1.5 min-h-[48px] text-[11px] font-medium transition-all',
                   isActive
                     ? 'btn-gradient text-[var(--on)] font-semibold'
                     : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]',
@@ -654,14 +661,14 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(true)}
             className={cn(
-              'flex flex-1 flex-col items-center justify-center gap-1 rounded-[14px] px-2 py-1.5 min-h-[48px] text-[11px] font-medium transition-all cursor-pointer',
+              'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[14px] px-1.5 py-1.5 min-h-[48px] text-[11px] font-medium transition-all cursor-pointer',
               isOverflowRouteActive || mobileMenuOpen
                 ? 'btn-gradient text-[var(--on)] font-semibold'
                 : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]',
             )}
           >
             <MoreHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>More</span>
+            <span className="truncate max-w-full">More</span>
           </button>
         )}
       </nav>
@@ -746,6 +753,15 @@ export function WorkspaceShellTemplate({ children }: { children: ReactNode }) {
           />
         </div>
       </ModalDialog>
+
+      <CommandPalette
+        isOpen={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        user={user}
+        onNavigate={(path) => navigate(path)}
+        onToggleTheme={toggleTheme}
+        onOpenFeedback={openFeedbackModal}
+      />
     </div>
   );
 }

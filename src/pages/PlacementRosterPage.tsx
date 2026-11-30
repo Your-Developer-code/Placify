@@ -31,6 +31,7 @@ import {
   getOfficerCohortReadiness,
 } from '../lib/api-client.ts';
 import { formatInr, formatLpa, formatLpaRange } from '../lib/format-inr.ts';
+import { formatCleanNotes } from '../lib/format-provenance.ts';
 import {
   DataTable,
   FilterToolbar,
@@ -956,9 +957,9 @@ export function PlacementRosterPage() {
                       <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
                         Applied {format(new Date(app.appliedAt), 'dd MMM yyyy')}
                       </p>
-                      {app.staffNotes && (
+                      {app.staffNotes && formatCleanNotes(app.staffNotes) && (
                         <p className="text-xs text-[var(--muted-foreground)] border-t border-[var(--border)] pt-1.5">
-                          {app.staffNotes}
+                          {formatCleanNotes(app.staffNotes)}
                         </p>
                       )}
                     </li>

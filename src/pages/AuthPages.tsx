@@ -161,6 +161,7 @@ export function LoginPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState(false);
   const [directoryCategory, setDirectoryCategory] = useState<DirectoryCategory>('all');
+  const [showDemoCredentials, setShowDemoCredentials] = useState(false);
   const [signingInEmail, setSigningInEmail] = useState<string | null>(null);
 
   const healthQuery = useQuery({
@@ -299,25 +300,16 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-3 text-xs">
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">Eligibility &amp; VIKAS</p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-                  CGPA &amp; 10-branch skill ladder
-                </p>
-              </div>
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">Live Interview Desk</p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-                  Rounds, scorecards &amp; invites
-                </p>
-              </div>
-              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
-                <p className="font-semibold text-[var(--foreground)]">Verified Ledger</p>
-                <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">
-                  2019–2027 audit &amp; offers
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--border)] pt-3 text-xs text-[var(--muted-foreground)]">
+              <span>
+                <strong className="font-semibold text-[var(--foreground)]">Eligibility &amp; VIKAS</strong> · 10-branch skill ladder
+              </span>
+              <span>
+                <strong className="font-semibold text-[var(--foreground)]">Interview Desk</strong> · Rounds &amp; scorecards
+              </span>
+              <span>
+                <strong className="font-semibold text-[var(--foreground)]">Verified Ledger</strong> · 2019–2027 audit trail
+              </span>
             </div>
           </div>
         </div>
@@ -440,35 +432,44 @@ export function LoginPage() {
               </p>
             </div>
 
-            <div
-              role="tablist"
-              aria-label="Filter directory accounts by role"
-              className="flex flex-wrap gap-1.5"
-            >
-              {DIRECTORY_FILTERS.map((filter) => {
-                const isSelected = directoryCategory === filter.id;
-                const count =
-                  filter.id === 'all'
-                    ? CAMPUS_ACCOUNT_PRESETS.length
-                    : CAMPUS_ACCOUNT_PRESETS.filter((p) => p.category === filter.id).length;
-                return (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setDirectoryCategory(filter.id)}
-                    className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--primary)] bg-[var(--accent-surface)] text-[var(--primary)]'
-                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                    }`}
-                  >
-                    {filter.label}{' '}
-                    <span className="font-mono tabular-nums text-[10px] opacity-80">({count})</span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="tablist"
+                aria-label="Filter directory accounts by role"
+                className="flex flex-wrap gap-1.5"
+              >
+                {DIRECTORY_FILTERS.map((filter) => {
+                  const isSelected = directoryCategory === filter.id;
+                  const count =
+                    filter.id === 'all'
+                      ? CAMPUS_ACCOUNT_PRESETS.length
+                      : CAMPUS_ACCOUNT_PRESETS.filter((p) => p.category === filter.id).length;
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setDirectoryCategory(filter.id)}
+                      className={`rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--primary)] bg-[var(--accent-surface)] text-[var(--primary)]'
+                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                      }`}
+                    >
+                      {filter.label}{' '}
+                      <span className="font-mono tabular-nums text-[10px] opacity-80">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDemoCredentials((prev) => !prev)}
+                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted-foreground)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+              >
+                {showDemoCredentials ? 'Hide credentials' : 'Show credentials'}
+              </button>
             </div>
           </div>
 
@@ -499,35 +500,30 @@ export function LoginPage() {
                     <p className="text-[11px] leading-snug text-[var(--muted-foreground)]">
                       {preset.showcaseHighlight}
                     </p>
-                    <p className="font-mono text-[10px] text-[var(--muted-foreground)] truncate">
-                      {preset.email} · {preset.password}
-                    </p>
+                    {showDemoCredentials && (
+                      <p className="font-mono text-[10px] text-[var(--muted-foreground)] truncate">
+                        {preset.email} · {preset.password}
+                      </p>
+                    )}
                   </div>
 
                   <div
-                    className="flex items-center gap-1.5 border-t border-[var(--border)] pt-2"
+                    className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    <span className="text-[11px] text-[var(--muted-foreground)]">
+                      Click card to prefill
+                    </span>
                     <Button
                       type="button"
                       size="sm"
                       variant="primary"
-                      className="flex-1"
                       isLoading={isCardBusy}
                       disabled={isSubmitting && !isCardBusy}
                       leftIcon={<LogIn className="h-3.5 w-3.5" aria-hidden="true" />}
                       onClick={() => void handleInstantLogin(preset)}
                     >
                       Sign In
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={isSubmitting}
-                      onClick={() => handleFillPreset(preset)}
-                    >
-                      Prefill
                     </Button>
                   </div>
                 </div>

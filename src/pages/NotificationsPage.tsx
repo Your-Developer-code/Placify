@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import { cn } from '../lib/cn.ts';
+import { formatCleanNotes } from '../lib/format-provenance.ts';
 import { HubTabBar, ModalDialog, useToast } from '../components/composites/index.ts';
 import {
   Alert,
@@ -361,7 +362,7 @@ export function NotificationsPage() {
                 </div>
 
                 <p className="text-sm leading-relaxed text-[var(--foreground)] whitespace-pre-line">
-                  {item.message}
+                  {formatCleanNotes(item.message)}
                 </p>
 
                 <p className="text-xs text-[var(--muted-foreground)]">
@@ -446,7 +447,9 @@ export function NotificationsPage() {
                         )}
                       </div>
                       <p className="text-sm font-semibold text-[var(--foreground)]">{item.title}</p>
-                      <p className="text-xs text-[var(--muted-foreground)]">{item.message}</p>
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        {formatCleanNotes(item.message)}
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">

@@ -54,6 +54,7 @@ import {
   updateCompanyOutreach,
 } from '../lib/api-client.ts';
 import { formatDriveCompensation, formatInr, formatLpa } from '../lib/format-inr.ts';
+import { formatCleanCompanyOverview } from '../lib/format-provenance.ts';
 import {
   CompensationTierBadge,
   DriveHrRosterModal,
@@ -1728,7 +1729,10 @@ export function DrivesPage() {
                           )}
                         </div>
                         <p className="text-sm text-[var(--foreground)]">
-                          {dossierQuery.data.company.overview}
+                          {formatCleanCompanyOverview(
+                            dossierQuery.data.company.overview,
+                            dossierQuery.data.company,
+                          )}
                         </p>
                         <p className="text-xs text-[var(--muted-foreground)]">
                           <span className="font-semibold text-[var(--foreground)]">Culture:</span>{' '}

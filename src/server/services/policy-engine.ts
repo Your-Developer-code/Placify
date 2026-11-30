@@ -22,6 +22,7 @@ import {
   students,
   users,
 } from '../../db/schema.ts';
+import { CACHE_KEYS, serverCache } from '../cache.ts';
 import { InternalServerError, NotFoundError } from '../errors.ts';
 import { logger } from '../logger.ts';
 import { recordAuditLog } from '../repositories/operations-repository.ts';
@@ -347,42 +348,48 @@ function toPolicyConfig(row: typeof placementPolicies.$inferSelect): PlacementPo
 }
 
 export async function getActivePlacementPolicy(): Promise<PlacementPolicyConfig> {
-  try {
-    const existing = await db
-      .select()
-      .from(placementPolicies)
-      .orderBy(desc(placementPolicies.id))
-      .limit(1);
+  return serverCache.getOrLoad(
+    CACHE_KEYS.ACTIVE_POLICY,
+    async () => {
+      try {
+        const existing = await db
+          .select()
+          .from(placementPolicies)
+          .orderBy(desc(placementPolicies.id))
+          .limit(1);
 
-    if (existing[0]) {
-      return toPolicyConfig(existing[0]);
-    }
+        if (existing[0]) {
+          return toPolicyConfig(existing[0]);
+        }
 
-    const inserted = await db
-      .insert(placementPolicies)
-      .values({
-        standardMaxInr: DEFAULT_PLACEMENT_POLICY.standardMaxInr,
-        dreamMinInr: DEFAULT_PLACEMENT_POLICY.dreamMinInr,
-        superDreamMinInr: DEFAULT_PLACEMENT_POLICY.superDreamMinInr,
-        maxActiveApplications: DEFAULT_PLACEMENT_POLICY.maxActiveApplications,
-        upgradeMultiplier: DEFAULT_PLACEMENT_POLICY.upgradeMultiplier.toFixed(2),
-        allowDreamUpgradeFromStandard: DEFAULT_PLACEMENT_POLICY.allowDreamUpgradeFromStandard,
-        allowSuperDreamUpgradeFromDream: DEFAULT_PLACEMENT_POLICY.allowSuperDreamUpgradeFromDream,
-        lockOnSuperDream: DEFAULT_PLACEMENT_POLICY.lockOnSuperDream,
-        updatedByName: DEFAULT_PLACEMENT_POLICY.updatedByName,
-      })
-      .returning();
+        const inserted = await db
+          .insert(placementPolicies)
+          .values({
+            standardMaxInr: DEFAULT_PLACEMENT_POLICY.standardMaxInr,
+            dreamMinInr: DEFAULT_PLACEMENT_POLICY.dreamMinInr,
+            superDreamMinInr: DEFAULT_PLACEMENT_POLICY.superDreamMinInr,
+            maxActiveApplications: DEFAULT_PLACEMENT_POLICY.maxActiveApplications,
+            upgradeMultiplier: DEFAULT_PLACEMENT_POLICY.upgradeMultiplier.toFixed(2),
+            allowDreamUpgradeFromStandard: DEFAULT_PLACEMENT_POLICY.allowDreamUpgradeFromStandard,
+            allowSuperDreamUpgradeFromDream: DEFAULT_PLACEMENT_POLICY.allowSuperDreamUpgradeFromDream,
+            lockOnSuperDream: DEFAULT_PLACEMENT_POLICY.lockOnSuperDream,
+            updatedByName: DEFAULT_PLACEMENT_POLICY.updatedByName,
+          })
+          .returning();
 
-    const row = inserted[0];
-    if (!row) {
-      throw new InternalServerError('Unable to initialize default placement policy');
-    }
-    return toPolicyConfig(row);
-  } catch (err: unknown) {
-    if (err instanceof InternalServerError) throw err;
-    logger.error({ err }, 'Database query failed in getActivePlacementPolicy');
-    throw new InternalServerError('Unable to load placement policy configuration', { cause: err });
-  }
+        const row = inserted[0];
+        if (!row) {
+          throw new InternalServerError('Unable to initialize default placement policy');
+        }
+        return toPolicyConfig(row);
+      } catch (err: unknown) {
+        if (err instanceof InternalServerError) throw err;
+        logger.error({ err }, 'Database query failed in getActivePlacementPolicy');
+        throw new InternalServerError('Unable to load placement policy configuration', { cause: err });
+      }
+    },
+    30_000,
+  );
 }
 
 export async function updatePlacementPolicyRecord(
@@ -415,6 +422,7 @@ export async function updatePlacementPolicyRecord(
     }
 
     const config = toPolicyConfig(row);
+    serverCache.set(CACHE_KEYS.ACTIVE_POLICY, config, 30_000);
 
     await recordAuditLog({
       actor,

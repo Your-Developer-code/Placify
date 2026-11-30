@@ -9,6 +9,7 @@ import type {
 } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
+import { formatCleanProfileBio } from '../lib/format-provenance.ts';
 import { Button, ErrorState, PlacifyLogo, Skeleton } from '../components/primitives/index.ts';
 
 interface PortfolioPayload {
@@ -147,12 +148,14 @@ export function PortfolioPrintPage() {
         </header>
 
         {/* Career Summary */}
-        {profile.bio && (
+        {formatCleanProfileBio(profile.bio) && (
           <section className="mt-5 space-y-1.5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Career Summary
             </h2>
-            <p className="text-sm leading-relaxed text-slate-800">{profile.bio}</p>
+            <p className="text-sm leading-relaxed text-slate-800">
+              {formatCleanProfileBio(profile.bio)}
+            </p>
           </section>
         )}
 

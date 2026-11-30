@@ -24,6 +24,10 @@ import {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import {
+  formatCleanDesignation,
+  formatCleanStaffTitle,
+} from '../lib/format-provenance.ts';
+import {
   HubTabBar,
   KpiMetricTile,
   ModalDialog,
@@ -410,9 +414,15 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
                         </p>
                         <p className="text-[11px] text-[var(--muted-foreground)]">
                           {record.companyName
-                            ? `${record.companyName}${record.designation ? ` · ${record.designation}` : ''}`
+                            ? `${record.companyName}${
+                                record.designation
+                                  ? ` · ${formatCleanDesignation(record.designation, record.companyName)}`
+                                  : ''
+                              }`
                             : record.staffTitle
-                              ? `${record.staffTitle}${record.assignedDepartment ? ` · ${record.assignedDepartment}` : ''}`
+                              ? `${formatCleanStaffTitle(record.staffTitle, ROLE_LABELS[record.role])}${
+                                  record.assignedDepartment ? ` · ${record.assignedDepartment}` : ''
+                                }`
                               : record.assignedDepartment
                                 ? `Scope: ${record.assignedDepartment}`
                                 : 'Campus-wide scope'}

@@ -46,6 +46,7 @@ import {
   fetchProtectedBlobUrl,
   getAchievementProofUrl,
 } from '../lib/api-client.ts';
+import { formatCleanProfileBio } from '../lib/format-provenance.ts';
 import {
   ConfirmationModal,
   HubTabBar,
@@ -1004,9 +1005,8 @@ export function ProfilePage() {
               <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
                 <p className="text-xs font-semibold text-[var(--muted-foreground)]">Career Summary</p>
                 <p className="text-sm text-[var(--foreground)]">
-                  {profile.bio?.trim()
-                    ? profile.bio
-                    : 'No career summary written yet. Add one in Edit Academics & Skills.'}
+                  {formatCleanProfileBio(profile.bio) ||
+                    'No career summary written yet. Add one in Edit Academics & Skills.'}
                 </p>
               </div>
             </SurfaceCard>

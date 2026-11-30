@@ -69,6 +69,7 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/auth.ts';
 import { verifyPassword } from '../password.ts';
+import { createRateLimitMiddleware } from '../rate-limit.ts';
 import { registerDriveSseClient } from '../realtime/drive-events.ts';
 import {
   createRegisteredUser,
@@ -269,8 +270,17 @@ export function createApiRouter(): express.Router {
     },
   );
 
+  const authRateLimiter = createRateLimitMiddleware({
+    windowMs: 60_000,
+    maxRequests: 80,
+    keyPrefix: 'auth',
+  });
+
   // Authentication endpoints (Email + Password OR Google Sign-In)
-  router.post('/auth/login', async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  router.post(
+    '/auth/login',
+    authRateLimiter,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
       await ensureSeededDatabase();
       const parsed = loginRequestSchema.safeParse(req.body);
@@ -339,7 +349,10 @@ export function createApiRouter(): express.Router {
     }
   });
 
-  router.post('/auth/register', async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  router.post(
+    '/auth/register',
+    authRateLimiter,
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     try {
       await ensureSeededDatabase();
       const parsed = registerRequestSchema.safeParse(req.body);
@@ -375,6 +388,13 @@ export function createApiRouter(): express.Router {
   router.post('/auth/logout', (req: Request, res: Response) => {
     clearSessionCookie(req, res);
     res.json({ success: true });
+  });
+
+  router.get('/auth/session', (req: AuthenticatedRequest, res: Response) => {
+    res.json({
+      authenticated: Boolean(req.authUser),
+      user: req.authUser ?? null,
+    });
   });
 
   router.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1798,11 +1818,15 @@ export function createApiRouter(): express.Router {
         const search = typeof req.query.search === 'string' ? req.query.search : undefined;
         const outcome = typeof req.query.outcome === 'string' ? req.query.outcome : undefined;
         const company = typeof req.query.company === 'string' ? req.query.company : undefined;
+        const page = req.query.page ? Number(req.query.page) : undefined;
+        const pageSize = req.query.pageSize ? Number(req.query.pageSize) : undefined;
         const roster = await getPlacementRosterService(getAuthenticatedUser(req), {
           department,
           search,
           outcome,
           company,
+          page: page && Number.isInteger(page) && page > 0 ? page : undefined,
+          pageSize: pageSize && Number.isInteger(pageSize) && pageSize > 0 ? pageSize : undefined,
         });
         res.json(roster);
       } catch (err: unknown) {
@@ -2016,7 +2040,15 @@ export function createApiRouter(): express.Router {
         const status = typeof req.query.status === 'string' ? req.query.status : undefined;
         const role = typeof req.query.role === 'string' ? req.query.role : undefined;
         const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-        const items = await listAdminUsersService({ status, role, search });
+        const page = req.query.page ? Number(req.query.page) : undefined;
+        const pageSize = req.query.pageSize ? Number(req.query.pageSize) : undefined;
+        const items = await listAdminUsersService({
+          status,
+          role,
+          search,
+          page: page && Number.isInteger(page) && page > 0 ? page : undefined,
+          pageSize: pageSize && Number.isInteger(pageSize) && pageSize > 0 ? pageSize : undefined,
+        });
         res.json({ items });
       } catch (err: unknown) {
         next(err);

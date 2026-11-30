@@ -55,8 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     try {
-      const response = await apiRequest<{ user: UserSummary }>('/api/auth/me');
-      setUser(response.user);
+      const response = await apiRequest<{ authenticated?: boolean; user: UserSummary | null }>(
+        '/api/auth/session',
+      );
+      setUser(response.user ?? null);
       setError(null);
     } catch (err: unknown) {
       setUser(null);

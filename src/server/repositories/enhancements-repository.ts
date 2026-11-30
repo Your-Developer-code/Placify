@@ -36,6 +36,7 @@ import {
   students,
   users,
 } from '../../db/schema.ts';
+import { CACHE_KEYS, serverCache } from '../cache.ts';
 import {
   BadRequestError,
   ConflictError,
@@ -1022,6 +1023,8 @@ export async function listAdminUsers(filters?: {
   status?: string;
   role?: string;
   search?: string;
+  page?: number;
+  pageSize?: number;
 }): Promise<AdminUserRecord[]> {
   try {
     const [allUsers, rpRows] = await Promise.all([
@@ -1032,7 +1035,7 @@ export async function listAdminUsers(filters?: {
     const rpByUserId = new Map(rpRows.map((rp) => [rp.userId, rp]));
     const searchLower = filters?.search?.trim().toLowerCase() ?? '';
 
-    return allUsers
+    const filtered = allUsers
       .filter((u) => {
         if (filters?.status && filters.status !== 'all' && u.accountStatus !== filters.status) {
           return false;
@@ -1080,6 +1083,12 @@ export async function listAdminUsers(filters?: {
         if (b.accountStatus === 'pending_approval' && a.accountStatus !== 'pending_approval') return 1;
         return b.createdAt.localeCompare(a.createdAt);
       });
+
+    if (filters?.page && filters?.pageSize) {
+      const start = Math.max(0, (filters.page - 1) * filters.pageSize);
+      return filtered.slice(start, start + filters.pageSize);
+    }
+    return filtered;
   } catch (err: unknown) {
     logger.error({ err }, 'Database query failed in listAdminUsers');
     throw new InternalServerError('Unable to load user directory', { cause: err });
@@ -1130,14 +1139,41 @@ export async function updateUserGovernanceRecord(params: {
       updateSet.passwordHash = hashPassword(params.input.resetPassword);
     }
 
-    await db.update(users).set(updateSet).where(eq(users.id, params.targetUserId));
+    const [updatedRows, rpRows] = await Promise.all([
+      db
+        .update(users)
+        .set(updateSet)
+        .where(eq(users.id, params.targetUserId))
+        .returning(),
+      db
+        .select()
+        .from(recruiterProfiles)
+        .where(eq(recruiterProfiles.userId, params.targetUserId))
+        .limit(1),
+    ]);
 
-    const list = await listAdminUsers();
-    const updated = list.find((u) => u.id === params.targetUserId);
-    if (!updated) {
+    const u = updatedRows[0];
+    if (!u) {
       throw new NotFoundError('User account not found after update');
     }
-    return updated;
+    serverCache.invalidate(`${CACHE_KEYS.USER_UID_PREFIX}${u.uid}`);
+    const rp = rpRows[0];
+    return {
+      id: u.id,
+      uid: u.uid,
+      email: u.email,
+      fullName: u.fullName,
+      role: u.role,
+      accountStatus: u.accountStatus,
+      assignedDepartment: u.assignedDepartment ?? null,
+      staffTitle: u.staffTitle ?? null,
+      companyName: rp?.companyName ?? null,
+      designation: rp?.designation ?? null,
+      reviewedByName: u.reviewedByName ?? null,
+      reviewedAt: u.reviewedAt ? u.reviewedAt.toISOString() : null,
+      rejectionReason: u.rejectionReason ?? null,
+      createdAt: u.createdAt.toISOString(),
+    };
   } catch (err: unknown) {
     if (err instanceof NotFoundError) throw err;
     logger.error({ err, targetUserId: params.targetUserId }, 'Database query failed in updateUserGovernanceRecord');
