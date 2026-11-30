@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AreaLineTrendChart,
@@ -13,6 +15,7 @@ import {
   FilterToolbar,
   FunnelFlowChart,
   HorizontalBarChart,
+  HubTabBar,
   KpiMetricTile,
   ModalDialog,
   NotificationBellPopover,
@@ -20,6 +23,7 @@ import {
   RangeDumbbellChart,
   SlideOverDrawer,
   StatusBadge,
+  ToastProvider,
   UserAvatarMenu,
   UserRoleBadge,
   VerificationBadge,
@@ -27,6 +31,10 @@ import {
 } from '../src/components/composites/index.ts';
 import { PlacifyLogo } from '../src/components/primitives/index.ts';
 import { HiringSkyline3D } from '../src/components/spatial/index.ts';
+import { AuthProvider } from '../src/contexts/AuthContext.tsx';
+import { LiveAnnouncerProvider } from '../src/contexts/LiveAnnouncerContext.tsx';
+import { PlatformProvider } from '../src/contexts/PlatformContext.tsx';
+import { LoginPage } from '../src/pages/AuthPages.tsx';
 
 interface RowItem {
   id: number;
@@ -245,6 +253,7 @@ describe('Placify Composites Accessibility & Behavior', () => {
             analyticsOptIn: true,
             employerSharingOptIn: true,
             communicationsOptIn: true,
+            aiProcessingOptIn: true,
             policyVersion: '2026.1',
             updatedAt: '2026-11-16T09:00:00.000Z',
           }}
@@ -509,5 +518,125 @@ describe('Placify Composites Accessibility & Behavior', () => {
     const col = screen.getByRole('img', { name: 'Submitted: 24 (80%)' });
     fireEvent.focus(col);
     expect(screen.getByText('Submitted: 24 (80%)')).toBeInTheDocument();
+  });
+
+  it('always displays fictional @demo.placify.local quick-login directory and prefills login inputs on click', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/api/platform/public')) {
+        return new Response(
+          JSON.stringify({
+            enableGuidanceBot: true,
+            enableStudentSelfSignup: true,
+            enableRecruiterInvites: true,
+            maintenanceBanner: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/api/health')) {
+        return new Response(
+          JSON.stringify({ auth: { localPasswordEnabled: true, googleSignInConfigured: false } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ statusCode: 401, message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    try {
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <LiveAnnouncerProvider>
+              <ToastProvider>
+                <AuthProvider>
+                  <PlatformProvider>
+                    <LoginPage />
+                  </PlatformProvider>
+                </AuthProvider>
+              </ToastProvider>
+            </LiveAnnouncerProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Directory Accounts (Click to Prefill Login Form)')).toBeInTheDocument();
+      });
+
+      expect(screen.getByText('Aarav Deshmukh')).toBeInTheDocument();
+      expect(screen.getByText('Neha Sharma')).toBeInTheDocument();
+      expect(screen.getByText('Kavita Hegde')).toBeInTheDocument();
+      expect(screen.getByText('Prof. Suresh Kamath')).toBeInTheDocument();
+      expect(screen.getByText('Dr. Arvind Deshpande')).toBeInTheDocument();
+      expect(screen.getByText('Vikram Nair')).toBeInTheDocument();
+      expect(screen.getByText('Meera Kulkarni')).toBeInTheDocument();
+      expect(screen.getByText('Rohan Joshi')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Dr. Arvind Deshpande'));
+      const identifierInput = screen.getByLabelText(/Synthetic USN or Email/i) as HTMLInputElement;
+      const passwordInput = screen.getByLabelText(/Password/i) as HTMLInputElement;
+      expect(identifierInput.value).toBe('arvind.deshpande@demo.placify.local');
+      expect(passwordInput.value).toBe('Admin@2027');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('supports HubTabBar selection, counts, and WAI-ARIA keyboard navigation', () => {
+    const onChange = vi.fn();
+
+    render(
+      <HubTabBar
+        ariaLabel="Workspace sections"
+        activeId="ledger"
+        onChange={onChange}
+        tabs={[
+          { id: 'ledger', label: 'Academic Ledger', count: 4 },
+          { id: 'disabled', label: 'Locked', disabled: true },
+          { id: 'claims', label: 'Portfolio Claims', count: 2 },
+          { id: 'roadmap', label: 'Roadmap Proofs', count: 1 },
+        ]}
+      />,
+    );
+
+    const tablist = screen.getByRole('tablist', { name: 'Workspace sections' });
+    expect(tablist).toBeInTheDocument();
+
+    const ledgerTab = screen.getByRole('tab', { name: /Academic Ledger/ });
+    const claimsTab = screen.getByRole('tab', { name: /Portfolio Claims/ });
+    const roadmapTab = screen.getByRole('tab', { name: /Roadmap Proofs/ });
+
+    expect(ledgerTab).toHaveAttribute('aria-selected', 'true');
+    expect(ledgerTab).toHaveAttribute('tabindex', '0');
+    expect(claimsTab).toHaveAttribute('aria-selected', 'false');
+    expect(claimsTab).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByText('(4)')).toBeInTheDocument();
+
+    // ArrowRight skips disabled tab and moves to Portfolio Claims
+    fireEvent.keyDown(ledgerTab, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith('claims');
+
+    // End jumps to last enabled tab
+    fireEvent.keyDown(claimsTab, { key: 'End' });
+    expect(onChange).toHaveBeenLastCalledWith('roadmap');
+
+    // Home jumps back to first enabled tab
+    fireEvent.keyDown(roadmapTab, { key: 'Home' });
+    expect(onChange).toHaveBeenLastCalledWith('ledger');
+
+    // ArrowLeft from first wraps around to last enabled tab
+    fireEvent.keyDown(ledgerTab, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith('roadmap');
+
+    // Click triggers onChange
+    fireEvent.click(claimsTab);
+    expect(onChange).toHaveBeenLastCalledWith('claims');
   });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Building2, ClipboardCheck, Compass, MessageSquarePlus, TrendingUp, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PlacementGuidancePage } from './PlacementGuidancePage.tsx';
 import { usePlatform } from '../contexts/PlatformContext.tsx';
@@ -21,6 +21,7 @@ import {
   DataTable,
   FilterToolbar,
   FunnelFlowChart,
+  HubTabBar,
   KpiMetricTile,
   ModalDialog,
   RangeDumbbellChart,
@@ -43,6 +44,8 @@ import {
 import { HiringSkyline3D } from '../components/spatial/index.ts';
 import { PageHeader } from '../components/templates/index.ts';
 
+type AnalyticsTab = 'overview' | 'funnel' | 'alumni' | 'mentor';
+
 export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const { config } = usePlatform();
@@ -52,17 +55,33 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
   const { pushToast } = useToast();
 
   const showMentorTab = !embedded && user?.role === 'student' && config.enableGuidanceBot;
-  const activeTab: 'trends' | 'mentor' =
-    showMentorTab && searchParams.get('tab') === 'mentor' ? 'mentor' : 'trends';
-  const handleTabChange = (tab: 'trends' | 'mentor') => {
+  const tabParamName = embedded ? 'section' : 'tab';
+  const rawTab = searchParams.get(tabParamName);
+  const activeTab: AnalyticsTab =
+    rawTab === 'funnel'
+      ? 'funnel'
+      : rawTab === 'alumni'
+        ? 'alumni'
+        : showMentorTab && rawTab === 'mentor'
+          ? 'mentor'
+          : 'overview';
+
+  const handleTabChange = (tab: AnalyticsTab) => {
     const next = new URLSearchParams(searchParams);
-    next.set('tab', tab);
+    next.set(tabParamName, tab);
     setSearchParams(next, { replace: true });
   };
 
-  const [search, setSearch] = useState('');
-  const [companyFilter, setCompanyFilter] = useState('all');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  const [companyFilter, setCompanyFilter] = useState(() => searchParams.get('company') ?? 'all');
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'selected' | 'rejected'>('all');
+
+  useEffect(() => {
+    const urlSearch = searchParams.get('search');
+    const urlCompany = searchParams.get('company');
+    if (urlSearch !== null) setSearch(urlSearch);
+    if (urlCompany !== null) setCompanyFilter(urlCompany);
+  }, [searchParams]);
   const [modalOpen, setModalOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [expForm, setExpForm] = useState({
@@ -451,9 +470,32 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
     createExpMutation.mutate(parsed.data);
   };
 
+  const analyticsTabs = [
+    { id: 'overview' as const, label: 'Trends & Skyline' },
+    {
+      id: 'funnel' as const,
+      label: 'Company Funnel & CTC',
+      count: data.companyRankings.length,
+    },
+    {
+      id: 'alumni' as const,
+      label: 'Alumni Prep Guides',
+      count: data.interviewExperiences.length,
+    },
+    ...(showMentorTab
+      ? [
+          {
+            id: 'mentor' as const,
+            label: 'AI Mentor Bot',
+            icon: <Compass className="h-3.5 w-3.5" aria-hidden="true" />,
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="space-y-8">
-      {!embedded && (
+    <div className="space-y-6">
+      {!embedded ? (
         <PageHeader
           eyebrow={
             isStudent
@@ -477,66 +519,48 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
               : 'Executive multi-year KLE Tech Hubballi placement trajectories, INR CTC benchmarks, and corporate partner rankings.'
           }
           action={
-            <div className="flex flex-wrap items-center gap-2">
-              {showMentorTab && (
-                <div role="tablist" aria-label="Prep and mentorship views" className="seg">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'trends'}
-                    onClick={() => handleTabChange('trends')}
-                    style={
-                      activeTab === 'trends'
-                        ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                        : undefined
-                    }
-                  >
-                    Trends &amp; Alumni
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'mentor'}
-                    onClick={() => handleTabChange('mentor')}
-                    className="inline-flex items-center gap-1.5"
-                    style={
-                      activeTab === 'mentor'
-                        ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                        : undefined
-                    }
-                  >
-                    <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>AI Mentor Bot</span>
-                  </button>
-                </div>
-              )}
-              {activeTab === 'trends' &&
-                (isStudent ? (
-                  <Button
-                    variant="primary"
-                    leftIcon={<MessageSquarePlus className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => {
-                      setExpForm((prev) => ({
-                        ...prev,
-                        companyId: prev.companyId || String(data.companies[0]?.id ?? ''),
-                      }));
-                      setFormError(null);
-                      setModalOpen(true);
-                    }}
-                  >
-                    Share Interview Experience
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    leftIcon={<ClipboardCheck className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => navigate('/roster')}
-                  >
-                    Student Roster
-                  </Button>
-                ))}
-            </div>
+            activeTab !== 'mentor' ? (
+              isStudent ? (
+                <Button
+                  variant="primary"
+                  leftIcon={<MessageSquarePlus className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => {
+                    setExpForm((prev) => ({
+                      ...prev,
+                      companyId: prev.companyId || String(data.companies[0]?.id ?? ''),
+                    }));
+                    setFormError(null);
+                    setModalOpen(true);
+                  }}
+                >
+                  Share Interview Experience
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  leftIcon={<ClipboardCheck className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => navigate('/roster')}
+                >
+                  Student Roster
+                </Button>
+              )
+            ) : undefined
           }
+          tabs={
+            <HubTabBar
+              ariaLabel="Analytics and preparation sections"
+              activeId={activeTab}
+              onChange={handleTabChange}
+              tabs={analyticsTabs}
+            />
+          }
+        />
+      ) : (
+        <HubTabBar
+          ariaLabel="Cohort analytics sections"
+          activeId={activeTab}
+          onChange={handleTabChange}
+          tabs={analyticsTabs}
         />
       )}
 
@@ -544,394 +568,427 @@ export function AnalyticsPrepPage({ embedded = false }: { embedded?: boolean } =
         <PlacementGuidancePage embedded />
       ) : (
         <>
-      {/* High-Level Historical KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiMetricTile
-          tilt
-          staggerMs={0}
-          label="Historical Offers Tracked"
-          value={totalHistoricalHires}
-          context="Across 2019–2027 campus graduating batches"
-          icon={<Users className="h-4 w-4" aria-hidden="true" />}
-        />
-        <KpiMetricTile
-          tilt
-          staggerMs={70}
-          label="Latest Published Avg CTC"
-          value={
-            latestPublishedYear && latestPublishedYear.avgCtcInr > 0
-              ? formatLpa(latestPublishedYear.avgCtcInr)
-              : 'Unpublished'
-          }
-          context={
-            latestPublishedYear && latestPublishedYear.avgCtcInr > 0
-              ? `Batch ${latestPublishedYear.academicYear} · ${formatInr(latestPublishedYear.avgCtcInr)}`
-              : 'Awaiting published packages'
-          }
-          icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
-        />
-        <KpiMetricTile
-          tilt
-          staggerMs={140}
-          label="All-Time Peak Package"
-          value={peakCtc > 0 ? formatLpa(peakCtc) : 'Unpublished'}
-          context={peakCtc > 0 ? `${formatInr(peakCtc)} published domestic CTC` : ''}
-          icon={<Award className="h-4 w-4" aria-hidden="true" />}
-        />
-        <KpiMetricTile
-          tilt
-          staggerMs={210}
-          label="Partner Recruiters"
-          value={data.companies.length}
-          context={`${data.interviewExperiences.length} interview prep reports logged`}
-          icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
-        />
-      </div>
-
-      {/* 3D Extruded Cohort Selection Skyline */}
-      <SurfaceCard variant="panel" staggerMs={90} className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <Heading level={2}>Batch 2027 Cohort Conversion Skyline</Heading>
-            <Text muted size="xs">
-              Live 3D extruded prism view aggregating applicants, shortlists, interviews, offers, and acceptances across Batch 2027 campus drives.
-            </Text>
-          </div>
-        </div>
-        <HiringSkyline3D
-          ariaLabel="Batch 2027 Cohort Conversion 3D Skyline"
-          items={skylineItems}
-        />
-      </SurfaceCard>
-
-      {/* Live 2027 Cohort Company Selection Funnel (Chart <-> Table) */}
-      <ChartTableCard
-        title="Live 2027 Cohort Company Selection Funnel"
-        subtitle="Inspect applicant progression across Shortlisted/Interviewing, Offers Extended, and conversion % per employer, or switch to table view."
-        rows={data.companySelectionFunnel ?? []}
-        columns={funnelColumns}
-        getRowKey={(row) => row.companyName}
-        tableCaption="Live 2027 cohort company selection funnel"
-        emptyTitle="No active 2027 selection funnel data yet"
-        emptyDescription="Company-level applicant and offer conversion metrics appear as drives receive submissions."
-        renderChart={() => (
-          <FunnelFlowChart
-            ariaLabel="Applicants versus shortlisted and offers per company in 2027 cohort"
-            rows={(data.companySelectionFunnel ?? []).slice(0, 10).map((f) => ({
-              id: f.companyName,
-              label: f.companyName,
-              applicants: f.applicants,
-              inProgress: f.shortlisted + f.interviewing,
-              offers: f.offersExtended,
-              accepted: f.offersAccepted,
-              rejected: f.rejected,
-              conversionRatePercent: f.conversionRatePercent,
-              detail:
-                f.avgOfferedCtcInr > 0
-                  ? `${f.shortlisted + f.interviewing} active · ${f.rejected} rejected · Avg ${formatLpa(f.avgOfferedCtcInr)}`
-                  : `${f.shortlisted + f.interviewing} shortlisted/intv · ${f.rejected} rejected`,
-            }))}
-          />
-        )}
-      />
-
-      {/* Yearly Trends + Department Outcomes (Chart <-> Table) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <ChartTableCard
-            title="Year-over-Year Hiring & CTC Trajectory"
-            subtitle="Sweep the crosshair across graduating batches to inspect Avg vs Peak CTC trajectories and hiring volume."
-            rows={data.yearlyTrends}
-            columns={yearlyColumns}
-            getRowKey={(row) => row.academicYear}
-            tableCaption="Year-over-year hiring trends"
-            renderChart={() => (
-              <AreaLineTrendChart
-                ariaLabel="Year-over-year average vs peak CTC in LPA"
-                primaryLabel="Avg CTC (LPA)"
-                secondaryLabel="Peak CTC (LPA)"
-                formatValue={(val) => `₹${val}L`}
-                points={data.yearlyTrends.map((yr) => ({
-                  id: String(yr.academicYear),
-                  label: `Batch ${yr.academicYear}`,
-                  shortLabel: `${yr.academicYear}`,
-                  primaryValue: Number((yr.avgCtcInr / 100_000).toFixed(1)),
-                  secondaryValue: Number((yr.highestCtcInr / 100_000).toFixed(1)),
-                  primaryLabel: formatLpa(yr.avgCtcInr),
-                  secondaryLabel: formatLpa(yr.highestCtcInr),
-                  meta: `${yr.totalHires} hires`,
-                  detail: `${yr.companiesVisited} partner companies visited campus`,
-                }))}
-              />
-            )}
-          />
-        </div>
-
-        <div className="lg:col-span-5">
-          <SurfaceCard className="h-full space-y-4">
-            <div>
-              <Heading level={3}>School &amp; Department Outcomes</Heading>
-              <Text muted size="xs" className="mt-1">
-                Multi-year KLE Tech Hubballi hires and average CTC across academic schools.
-              </Text>
-            </div>
-            <DataTable
-              caption="Department multi-year outcomes"
-              rows={data.departmentOutcomes}
-              columns={deptOutcomeColumns}
-              getRowKey={(row) => row.department}
-              emptyTitle="No department outcomes recorded yet"
-              emptyDescription="Multi-year outcomes will appear once historical hires are logged."
+          {/* High-Level Historical KPIs */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiMetricTile
+              tilt
+              staggerMs={0}
+              label="Historical Offers Tracked"
+              value={totalHistoricalHires}
+              context="Across 2019–2027 campus graduating batches"
+              icon={<Users className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => handleTabChange('overview')}
             />
-          </SurfaceCard>
-        </div>
-      </div>
-
-      {/* Company Rankings (Chart <-> Table) */}
-      <ChartTableCard
-        title="Company Hiring & Compensation Benchmarks"
-        subtitle="Compare partner recruiters with published CTC ranges visually, or switch to table view for all 48 campus recruiters."
-        rows={data.companyRankings}
-        columns={companyColumns}
-        getRowKey={(row) => row.companyId}
-        tableCaption="Company hiring benchmarks"
-        renderChart={() => (
-          <RangeDumbbellChart
-            ariaLabel="Company average to peak CTC spread comparison in LPA"
-            minSeriesLabel="Avg CTC"
-            maxSeriesLabel="Peak CTC"
-            formatValue={(val) => `₹${val}L`}
-            items={data.companyRankings
-              .filter((c) => c.highestCtcInr > 0)
-              .slice(0, 10)
-              .map((c) => ({
-                id: String(c.companyId),
-                label: c.companyName,
-                minValue: Number((c.avgCtcInr / 100_000).toFixed(1)),
-                maxValue: Number((c.highestCtcInr / 100_000).toFixed(1)),
-                minLabel: formatLpa(c.avgCtcInr),
-                maxLabel: formatLpa(c.highestCtcInr),
-                meta:
-                  c.minCgpaCutoff > 0
-                    ? `${c.totalHires} hires · Min ${c.minCgpaCutoff.toFixed(2)} CGPA`
-                    : `${c.totalHires} hires · Cutoff unpublished`,
-              }))}
-          />
-        )}
-      />
-
-      {((data.nirfBenchmarks?.length ?? 0) > 0 || (data.knownConflicts?.length ?? 0) > 0) && (
-        <SurfaceCard className="space-y-4">
-          <div>
-            <Heading level={2}>NIRF UG-4 Benchmarks &amp; Public Provenance</Heading>
-            <Text muted size="xs">
-              {data.institutionInfo
-                ? `${data.institutionInfo.name} (${data.institutionInfo.formerName}) · ${data.institutionInfo.address}`
-                : 'Official NIRF UG-4 median benchmarks and source provenance notes.'}
-            </Text>
-          </div>
-          {(data.nirfBenchmarks?.length ?? 0) > 0 && (
-            <DataTable
-              caption="NIRF UG-4 official placement benchmarks"
-              rows={data.nirfBenchmarks ?? []}
-              getRowKey={(r) => r.ay}
-              columns={[
-                {
-                  key: 'ay',
-                  header: 'Academic Year',
-                  mobilePriority: 'primary',
-                  render: (r) => <span className="font-mono font-semibold">AY {r.ay}</span>,
-                },
-                {
-                  key: 'graduated',
-                  header: 'Graduated',
-                  align: 'right',
-                  mobilePriority: 'secondary',
-                  render: (r) => (
-                    <span className="font-mono tabular-nums">
-                      {r.graduated !== null ? r.graduated.toLocaleString('en-IN') : '—'}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'placed',
-                  header: 'Placed',
-                  align: 'right',
-                  mobilePriority: 'primary',
-                  render: (r) => (
-                    <span className="font-mono font-semibold tabular-nums">
-                      {r.placed.toLocaleString('en-IN')}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'medianLpa',
-                  header: 'Median Salary',
-                  align: 'right',
-                  mobilePriority: 'primary',
-                  render: (r) => (
-                    <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
-                      ₹{r.medianLpa.toFixed(2)} LPA
-                    </span>
-                  ),
-                },
-              ]}
+            <KpiMetricTile
+              tilt
+              staggerMs={70}
+              label="Latest Published Avg CTC"
+              value={
+                latestPublishedYear && latestPublishedYear.avgCtcInr > 0
+                  ? formatLpa(latestPublishedYear.avgCtcInr)
+                  : 'Unpublished'
+              }
+              context={
+                latestPublishedYear && latestPublishedYear.avgCtcInr > 0
+                  ? `Batch ${latestPublishedYear.academicYear} · ${formatInr(latestPublishedYear.avgCtcInr)}`
+                  : 'Awaiting published packages'
+              }
+              icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => handleTabChange('funnel')}
             />
-          )}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-xs text-[var(--muted-foreground)]">
-            {(data.knownConflicts?.length ?? 0) > 0 && (
-              <div className="space-y-1">
-                <p className="font-semibold text-[var(--foreground)]">Source Count Conflicts</p>
-                <ul className="list-disc pl-4 space-y-1">
-                  {data.knownConflicts?.map((c, i) => (
-                    <li key={i}>{c}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {(data.notPublished?.length ?? 0) > 0 && (
-              <div className="space-y-1">
-                <p className="font-semibold text-[var(--foreground)]">Unpublished Institutional Fields</p>
-                <ul className="list-disc pl-4 space-y-1">
-                  {data.notPublished?.map((n, i) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <KpiMetricTile
+              tilt
+              staggerMs={140}
+              label="All-Time Peak Package"
+              value={peakCtc > 0 ? formatLpa(peakCtc) : 'Unpublished'}
+              context={peakCtc > 0 ? `${formatInr(peakCtc)} published domestic CTC` : ''}
+              icon={<Award className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => handleTabChange('funnel')}
+            />
+            <KpiMetricTile
+              tilt
+              staggerMs={210}
+              label="Partner Recruiters"
+              value={data.companies.length}
+              context={`${data.interviewExperiences.length} interview prep reports logged`}
+              icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => handleTabChange('alumni')}
+            />
           </div>
-        </SurfaceCard>
-      )}
 
-      {/* Alumni Interview Experiences & Prep Tips */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <Heading level={2}>Interview Experiences &amp; Prep Guides</Heading>
-            <Text muted size="sm">
-              Actual coding prompts, rejection post-mortems, and preparation advice from selected and rejected KLE Tech candidates.
-            </Text>
-          </div>
-          <div role="tablist" aria-label="Filter interview reports by outcome" className="seg">
-            {(
-              [
-                { id: 'all', label: 'All Reports' },
-                { id: 'selected', label: 'Selected' },
-                { id: 'rejected', label: 'Rejected & Lessons' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={outcomeFilter === opt.id}
-                onClick={() => setOutcomeFilter(opt.id)}
-                style={
-                  outcomeFilter === opt.id
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <FilterToolbar
-          search={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search by company, role, topic, or question..."
-          statusFilter={companyFilter}
-          onStatusFilterChange={setCompanyFilter}
-          statusOptions={[
-            { value: 'all', label: 'All Companies' },
-            ...data.companies.map((c) => ({ value: String(c.id), label: c.name })),
-          ]}
-        />
-
-        {filteredExperiences.length === 0 ? (
-          <EmptyState
-            title="No matching interview experiences"
-            description="Adjust the search, company, or outcome filter to inspect other verified interview write-ups."
-          />
-        ) : (
-          <div aria-live="polite" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {filteredExperiences.map((exp, idx) => {
-              const lowerOutcome = exp.outcome.toLowerCase();
-              const isRejectedOutcome =
-                lowerOutcome.includes('rejected') || lowerOutcome.includes('not selected');
-              return (
-              <SurfaceCard
-                key={exp.id}
-                tilt
-                staggerMs={40 + Math.min(idx, 6) * 45}
-                className="space-y-3"
-              >
-                <div className="flex items-start justify-between gap-3">
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              {/* 3D Extruded Cohort Selection Skyline */}
+              <SurfaceCard variant="panel" staggerMs={90} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
-                      <span className="font-semibold text-[var(--primary)]">{exp.companyName}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Batch {exp.graduationYear}</span>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={
-                          isRejectedOutcome
-                            ? 'font-medium text-[var(--error)]'
-                            : 'font-medium text-[var(--success)]'
-                        }
-                      >
-                        {exp.outcome}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-[var(--foreground)]">
-                        {exp.roleTitle}
-                      </h3>
-                      {exp.isSyntheticEstimate && (
-                        <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--muted-foreground)]">
-                          Synthetic Estimate
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--muted-foreground)]">
-                      Shared by {exp.alumniName}
-                    </p>
+                    <Heading level={2}>Batch 2027 Cohort Conversion Skyline</Heading>
+                    <Text muted size="xs">
+                      Live 3D extruded prism view aggregating applicants, shortlists, interviews, offers, and acceptances across Batch 2027 campus drives.
+                    </Text>
                   </div>
-                  <Badge
-                    tone={
-                      exp.difficulty === 'hard'
-                        ? 'error'
-                        : exp.difficulty === 'medium'
-                          ? 'warning'
-                          : 'success'
-                    }
-                    label={exp.difficulty}
+                  <Button size="sm" variant="outline" onClick={() => handleTabChange('funnel')}>
+                    Company Funnel →
+                  </Button>
+                </div>
+                <HiringSkyline3D
+                  ariaLabel="Batch 2027 Cohort Conversion 3D Skyline"
+                  items={skylineItems}
+                />
+              </SurfaceCard>
+
+              {/* Yearly Trends + Department Outcomes (Chart <-> Table) */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+                <div className="lg:col-span-7">
+                  <ChartTableCard
+                    title="Year-over-Year Hiring & CTC Trajectory"
+                    subtitle="Sweep the crosshair across graduating batches to inspect Avg vs Peak CTC trajectories and hiring volume."
+                    rows={data.yearlyTrends}
+                    columns={yearlyColumns}
+                    getRowKey={(row) => row.academicYear}
+                    tableCaption="Year-over-year hiring trends"
+                    renderChart={() => (
+                      <AreaLineTrendChart
+                        ariaLabel="Year-over-year average vs peak CTC in LPA"
+                        primaryLabel="Avg CTC (LPA)"
+                        secondaryLabel="Peak CTC (LPA)"
+                        formatValue={(val) => `₹${val}L`}
+                        points={data.yearlyTrends.map((yr) => ({
+                          id: String(yr.academicYear),
+                          label: `Batch ${yr.academicYear}`,
+                          shortLabel: `${yr.academicYear}`,
+                          primaryValue: Number((yr.avgCtcInr / 100_000).toFixed(1)),
+                          secondaryValue: Number((yr.highestCtcInr / 100_000).toFixed(1)),
+                          primaryLabel: formatLpa(yr.avgCtcInr),
+                          secondaryLabel: formatLpa(yr.highestCtcInr),
+                          meta: `${yr.totalHires} hires`,
+                          detail: `${yr.companiesVisited} partner companies visited campus`,
+                        }))}
+                      />
+                    )}
                   />
                 </div>
 
-                <p className="text-xs text-[var(--muted-foreground)]">{exp.roundsSummary}</p>
-
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-[var(--foreground)]">Questions Asked</p>
-                  <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--foreground)]">
-                    {exp.questionsAsked.map((q, i) => (
-                      <li key={i}>{q}</li>
-                    ))}
-                  </ul>
+                <div className="lg:col-span-5">
+                  <SurfaceCard className="space-y-4">
+                    <div>
+                      <Heading level={3}>School &amp; Department Outcomes</Heading>
+                      <Text muted size="xs" className="mt-1">
+                        Multi-year KLE Tech Hubballi hires and average CTC across academic schools.
+                      </Text>
+                    </div>
+                    <DataTable
+                      caption="Department multi-year outcomes"
+                      rows={data.departmentOutcomes}
+                      columns={deptOutcomeColumns}
+                      getRowKey={(row) => row.department}
+                      onRowClick={
+                        !isStudent
+                          ? (row) => navigate(`/roster?department=${encodeURIComponent(row.department)}`)
+                          : undefined
+                      }
+                      emptyTitle="No department outcomes recorded yet"
+                      emptyDescription="Multi-year outcomes will appear once historical hires are logged."
+                    />
+                  </SurfaceCard>
                 </div>
+              </div>
 
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                  <span className="font-semibold text-[var(--foreground)]">Prep Advice:</span>{' '}
-                  {exp.prepTips}
+              {((data.nirfBenchmarks?.length ?? 0) > 0 || (data.knownConflicts?.length ?? 0) > 0) && (
+                <SurfaceCard className="space-y-4">
+                  <div>
+                    <Heading level={2}>NIRF UG-4 Benchmarks &amp; Public Provenance</Heading>
+                    <Text muted size="xs">
+                      {data.institutionInfo
+                        ? `${data.institutionInfo.name} (${data.institutionInfo.formerName}) · ${data.institutionInfo.address}`
+                        : 'Official NIRF UG-4 median benchmarks and source provenance notes.'}
+                    </Text>
+                  </div>
+                  {(data.nirfBenchmarks?.length ?? 0) > 0 && (
+                    <DataTable
+                      caption="NIRF UG-4 official placement benchmarks"
+                      rows={data.nirfBenchmarks ?? []}
+                      getRowKey={(r) => r.ay}
+                      columns={[
+                        {
+                          key: 'ay',
+                          header: 'Academic Year',
+                          mobilePriority: 'primary',
+                          render: (r) => <span className="font-mono font-semibold">AY {r.ay}</span>,
+                        },
+                        {
+                          key: 'graduated',
+                          header: 'Graduated',
+                          align: 'right',
+                          mobilePriority: 'secondary',
+                          render: (r) => (
+                            <span className="font-mono tabular-nums">
+                              {r.graduated !== null ? r.graduated.toLocaleString('en-IN') : '—'}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: 'placed',
+                          header: 'Placed',
+                          align: 'right',
+                          mobilePriority: 'primary',
+                          render: (r) => (
+                            <span className="font-mono font-semibold tabular-nums">
+                              {r.placed.toLocaleString('en-IN')}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: 'medianLpa',
+                          header: 'Median Salary',
+                          align: 'right',
+                          mobilePriority: 'primary',
+                          render: (r) => (
+                            <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
+                              ₹{r.medianLpa.toFixed(2)} LPA
+                            </span>
+                          ),
+                        },
+                      ]}
+                    />
+                  )}
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-xs text-[var(--muted-foreground)]">
+                    {(data.knownConflicts?.length ?? 0) > 0 && (
+                      <div className="space-y-1">
+                        <p className="font-semibold text-[var(--foreground)]">Source Count Conflicts</p>
+                        <ul className="list-disc pl-4 space-y-1">
+                          {data.knownConflicts?.map((c, i) => (
+                            <li key={i}>{c}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {(data.notPublished?.length ?? 0) > 0 && (
+                      <div className="space-y-1">
+                        <p className="font-semibold text-[var(--foreground)]">Unpublished Institutional Fields</p>
+                        <ul className="list-disc pl-4 space-y-1">
+                          {data.notPublished?.map((n, i) => (
+                            <li key={i}>{n}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </SurfaceCard>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'funnel' && (
+            <div className="space-y-6">
+              {/* Live 2027 Cohort Company Selection Funnel (Chart <-> Table) */}
+              <ChartTableCard
+                title="Live 2027 Cohort Company Selection Funnel"
+                subtitle="Inspect applicant progression across Shortlisted/Interviewing, Offers Extended, and conversion % per employer, or click a company to inspect drives."
+                rows={data.companySelectionFunnel ?? []}
+                columns={funnelColumns}
+                getRowKey={(row) => row.companyName}
+                onRowClick={(row) => navigate(`/drives?search=${encodeURIComponent(row.companyName)}&cycle=all`)}
+                tableCaption="Live 2027 cohort company selection funnel"
+                emptyTitle="No active 2027 selection funnel data yet"
+                emptyDescription="Company-level applicant and offer conversion metrics appear as drives receive submissions."
+                renderChart={() => (
+                  <FunnelFlowChart
+                    ariaLabel="Applicants versus shortlisted and offers per company in 2027 cohort"
+                    rows={(data.companySelectionFunnel ?? []).slice(0, 10).map((f) => ({
+                      id: f.companyName,
+                      label: f.companyName,
+                      applicants: f.applicants,
+                      inProgress: f.shortlisted + f.interviewing,
+                      offers: f.offersExtended,
+                      accepted: f.offersAccepted,
+                      rejected: f.rejected,
+                      conversionRatePercent: f.conversionRatePercent,
+                      detail:
+                        f.avgOfferedCtcInr > 0
+                          ? `${f.shortlisted + f.interviewing} active · ${f.rejected} rejected · Avg ${formatLpa(f.avgOfferedCtcInr)}`
+                          : `${f.shortlisted + f.interviewing} shortlisted/intv · ${f.rejected} rejected`,
+                    }))}
+                  />
+                )}
+              />
+
+              {/* Company Rankings (Chart <-> Table) */}
+              <ChartTableCard
+                title="Company Hiring & Compensation Benchmarks"
+                subtitle="Compare partner recruiters with published CTC ranges visually, or click any employer row to inspect campus drives."
+                rows={data.companyRankings}
+                columns={companyColumns}
+                getRowKey={(row) => row.companyId}
+                onRowClick={(row) => navigate(`/drives?search=${encodeURIComponent(row.companyName)}&cycle=all`)}
+                tableCaption="Company hiring benchmarks"
+                renderChart={() => (
+                  <RangeDumbbellChart
+                    ariaLabel="Company average to peak CTC spread comparison in LPA"
+                    minSeriesLabel="Avg CTC"
+                    maxSeriesLabel="Peak CTC"
+                    formatValue={(val) => `₹${val}L`}
+                    items={data.companyRankings
+                      .filter((c) => c.highestCtcInr > 0)
+                      .slice(0, 10)
+                      .map((c) => ({
+                        id: String(c.companyId),
+                        label: c.companyName,
+                        minValue: Number((c.avgCtcInr / 100_000).toFixed(1)),
+                        maxValue: Number((c.highestCtcInr / 100_000).toFixed(1)),
+                        minLabel: formatLpa(c.avgCtcInr),
+                        maxLabel: formatLpa(c.highestCtcInr),
+                        meta:
+                          c.minCgpaCutoff > 0
+                            ? `${c.totalHires} hires · Min ${c.minCgpaCutoff.toFixed(2)} CGPA`
+                            : `${c.totalHires} hires · Cutoff unpublished`,
+                      }))}
+                  />
+                )}
+              />
+            </div>
+          )}
+
+          {activeTab === 'alumni' && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <Heading level={2}>Interview Experiences &amp; Prep Guides</Heading>
+                  <Text muted size="sm">
+                    Actual coding prompts, rejection post-mortems, and preparation advice from selected and rejected KLE Tech candidates.
+                  </Text>
                 </div>
-              </SurfaceCard>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                <HubTabBar
+                  ariaLabel="Filter interview reports by outcome"
+                  size="sm"
+                  activeId={outcomeFilter}
+                  onChange={setOutcomeFilter}
+                  tabs={[
+                    { id: 'all', label: 'All Reports' },
+                    { id: 'selected', label: 'Selected' },
+                    { id: 'rejected', label: 'Rejected & Lessons' },
+                  ]}
+                />
+              </div>
+
+              <FilterToolbar
+                search={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="Search by company, role, topic, or question..."
+                statusFilter={companyFilter}
+                onStatusFilterChange={setCompanyFilter}
+                statusOptions={[
+                  { value: 'all', label: 'All Companies' },
+                  ...data.companies.map((c) => ({ value: String(c.id), label: c.name })),
+                ]}
+                extraActions={
+                  search.trim() || companyFilter !== 'all' || outcomeFilter !== 'all' ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setSearch('');
+                        setCompanyFilter('all');
+                        setOutcomeFilter('all');
+                      }}
+                    >
+                      Reset Filters
+                    </Button>
+                  ) : undefined
+                }
+              />
+
+              {filteredExperiences.length === 0 ? (
+                <EmptyState
+                  title="No matching interview experiences"
+                  description="Adjust the search, company, or outcome filter to inspect other verified interview write-ups."
+                />
+              ) : (
+                <div aria-live="polite" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {filteredExperiences.map((exp, idx) => {
+                    const lowerOutcome = exp.outcome.toLowerCase();
+                    const isRejectedOutcome =
+                      lowerOutcome.includes('rejected') || lowerOutcome.includes('not selected');
+                    return (
+                    <SurfaceCard
+                      key={exp.id}
+                      tilt
+                      staggerMs={40 + Math.min(idx, 6) * 45}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate(`/drives?search=${encodeURIComponent(exp.companyName)}&cycle=all`)
+                              }
+                              className="font-semibold text-[var(--primary)] hover:underline cursor-pointer"
+                            >
+                              {exp.companyName}
+                            </button>
+                            <span aria-hidden="true">·</span>
+                            <span>Batch {exp.graduationYear}</span>
+                            <span aria-hidden="true">·</span>
+                            <span
+                              className={
+                                isRejectedOutcome
+                                  ? 'font-medium text-[var(--error)]'
+                                  : 'font-medium text-[var(--success)]'
+                              }
+                            >
+                              {exp.outcome}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <h3 className="text-base font-semibold text-[var(--foreground)]">
+                              {exp.roleTitle}
+                            </h3>
+                            {exp.isSyntheticEstimate && (
+                              <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--muted-foreground)]">
+                                Synthetic Estimate
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[var(--muted-foreground)]">
+                            Shared by {exp.alumniName}
+                          </p>
+                        </div>
+                        <Badge
+                          tone={
+                            exp.difficulty === 'hard'
+                              ? 'error'
+                              : exp.difficulty === 'medium'
+                                ? 'warning'
+                                : 'success'
+                          }
+                          label={exp.difficulty}
+                        />
+                      </div>
+
+                      <p className="text-xs text-[var(--muted-foreground)]">{exp.roundsSummary}</p>
+
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold text-[var(--foreground)]">Questions Asked</p>
+                        <ul className="list-disc pl-4 space-y-1 text-xs text-[var(--foreground)]">
+                          {exp.questionsAsked.map((q, i) => (
+                            <li key={i}>{q}</li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                        <span className="font-semibold text-[var(--foreground)]">Prep Advice:</span>{' '}
+                        {exp.prepTips}
+                      </div>
+                    </SurfaceCard>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
       {/* Share Interview Experience Modal */}
       <ModalDialog

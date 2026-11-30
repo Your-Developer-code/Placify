@@ -21,16 +21,19 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   bulkResolveDiscrepanciesSchema,
   bulkVerifyPortfolioSchema,
   ledgerSyncRequestSchema,
   resolveDiscrepancySchema,
+  verifyMilestoneEvidenceSchema,
   type AchievementAffiliation,
   type BulkOperationResult,
   type DocumentOcrExtractResponse,
   type MassDiscrepancyNotifyResult,
   type MassDiscrepancyPreviewResponse,
+  type OfficerMilestoneEvidenceItem,
   type ResolveDiscrepancyInput,
   type StudentAchievementRecord,
   type StudentDocumentMeta,
@@ -47,13 +50,17 @@ import {
   apiRequest,
   fetchProtectedBlobUrl,
   getAchievementProofUrl,
+  listOfficerRoadmapVerifications,
   previewMassDiscrepancyNotifications,
   sendMassDiscrepancyNotifications,
+  verifyMilestoneEvidence,
 } from '../lib/api-client.ts';
 import {
   FilterToolbar,
   FloatingSelectionDock,
+  HubTabBar,
   ModalDialog,
+  SearchInput,
   VerificationBadge,
   useToast,
 } from '../components/composites/index.ts';
@@ -71,7 +78,7 @@ import {
 } from '../components/primitives/index.ts';
 import { PageHeader } from '../components/templates/index.ts';
 
-type ConsoleMode = 'ledger' | 'claims';
+type ConsoleMode = 'ledger' | 'claims' | 'roadmap';
 type VerificationCategory = 'all' | 'document' | 'academic' | 'project' | 'achievement';
 type VerificationItemType = 'project' | 'achievement' | 'document' | 'academic';
 
@@ -108,11 +115,29 @@ const FIELD_LABELS: Record<string, string> = {
 
 export function VerificationsPage() {
   const { user, can } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
 
-  const [consoleMode, setConsoleMode] = useState<ConsoleMode>('ledger');
+  const canVerify = can('portfolio:verify');
+  const canLedgerSync = can('verification:ledger_sync');
+  const canBulkVerify = can('portfolio:bulk_verify');
+  const canRoadmapVerify = can('roadmap:verify');
+
+  const rawTab = searchParams.get('tab');
+  const consoleMode: ConsoleMode =
+    rawTab === 'claims'
+      ? 'claims'
+      : rawTab === 'roadmap' && canRoadmapVerify
+        ? 'roadmap'
+        : 'ledger';
+
+  const setConsoleMode = (nextMode: ConsoleMode): void => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', nextMode);
+    setSearchParams(next, { replace: true });
+  };
   const [ledgerStatusFilter, setLedgerStatusFilter] = useState<string>('active');
   const [ledgerSearch, setLedgerSearch] = useState('');
   const debouncedLedgerSearch = useDebouncedValue(ledgerSearch, 220);
@@ -146,8 +171,56 @@ export function VerificationsPage() {
   >('all');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('pending');
+  const [roadmapSearch, setRoadmapSearch] = useState('');
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+
+  useEffect(() => {
+    const categoryParam = searchParams.get('category');
+    if (
+      categoryParam === 'all' ||
+      categoryParam === 'document' ||
+      categoryParam === 'academic' ||
+      categoryParam === 'project' ||
+      categoryParam === 'achievement'
+    ) {
+      setCategory(categoryParam);
+    }
+
+    const statusParam = searchParams.get('status');
+    if (
+      statusParam === 'pending' ||
+      statusParam === 'verified' ||
+      statusParam === 'needs_revision' ||
+      statusParam === 'all'
+    ) {
+      setStatusFilter(statusParam);
+    }
+
+    const ledgerStatusParam = searchParams.get('ledgerStatus');
+    if (
+      ledgerStatusParam === 'active' ||
+      ledgerStatusParam === 'open' ||
+      ledgerStatusParam === 'student_submitted_fix' ||
+      ledgerStatusParam === 'resolved_synced_to_ledger' ||
+      ledgerStatusParam === 'resolved_officer_override' ||
+      ledgerStatusParam === 'dismissed' ||
+      ledgerStatusParam === 'all'
+    ) {
+      setLedgerStatusFilter(ledgerStatusParam);
+    }
+
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      if (consoleMode === 'claims') {
+        setSearch(searchParam);
+      } else if (consoleMode === 'roadmap') {
+        setRoadmapSearch(searchParam);
+      } else {
+        setLedgerSearch(searchParam);
+      }
+    }
+  }, [searchParams, consoleMode]);
 
   // Mass discrepancy notification & email digest composer
   const [massModalOpen, setMassModalOpen] = useState(false);
@@ -189,9 +262,13 @@ export function VerificationsPage() {
     };
   }, [previewProof]);
 
-  const canVerify = can('portfolio:verify');
-  const canLedgerSync = can('verification:ledger_sync');
-  const canBulkVerify = can('portfolio:bulk_verify');
+  const [roadmapProofTarget, setRoadmapProofTarget] = useState<{
+    item: OfficerMilestoneEvidenceItem;
+    trust: 'verified' | 'unverified';
+  } | null>(null);
+  const [roadmapProofNote, setRoadmapProofNote] = useState('');
+  const [roadmapPromoteSkill, setRoadmapPromoteSkill] = useState('');
+  const [roadmapProofError, setRoadmapProofError] = useState<string | null>(null);
 
   const discrepancyParams = new URLSearchParams();
   discrepancyParams.set('status', ledgerStatusFilter);
@@ -215,6 +292,12 @@ export function VerificationsPage() {
     enabled: canVerify,
   });
 
+  const roadmapProofsQuery = useQuery({
+    queryKey: ['officer-roadmap-verifications', user?.uid],
+    queryFn: listOfficerRoadmapVerifications,
+    enabled: canRoadmapVerify,
+  });
+
   const massPreviewQuery = useQuery<MassDiscrepancyPreviewResponse>({
     queryKey: ['verification-mass-preview', massIncludeSubmitted, user?.uid],
     queryFn: () => previewMassDiscrepancyNotifications(massIncludeSubmitted),
@@ -233,6 +316,8 @@ export function VerificationsPage() {
       queryClient.invalidateQueries({ queryKey: ['verification-discrepancies'] }),
       queryClient.invalidateQueries({ queryKey: ['verification-mass-preview'] }),
       queryClient.invalidateQueries({ queryKey: ['verifications'] }),
+      queryClient.invalidateQueries({ queryKey: ['officer-roadmap-verifications'] }),
+      queryClient.invalidateQueries({ queryKey: ['officer-cohort-readiness'] }),
       queryClient.invalidateQueries({ queryKey: ['talent'] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       queryClient.invalidateQueries({ queryKey: ['profile'] }),
@@ -240,6 +325,45 @@ export function VerificationsPage() {
       queryClient.invalidateQueries({ queryKey: ['audit-logs'] }),
     ]);
   };
+
+  const verifyRoadmapProofMutation = useMutation({
+    mutationFn: ({
+      evidenceId,
+      trust,
+      verificationNote,
+      promoteSkill,
+    }: {
+      evidenceId: number;
+      trust: 'verified' | 'unverified';
+      verificationNote?: string;
+      promoteSkill?: string;
+    }) =>
+      verifyMilestoneEvidence(evidenceId, {
+        trust,
+        verificationNote: verificationNote || undefined,
+        promoteSkill: promoteSkill || undefined,
+      }),
+    onSuccess: async (_updated, vars) => {
+      await invalidateVerificationQueries();
+      setRoadmapProofTarget(null);
+      setRoadmapProofNote('');
+      setRoadmapPromoteSkill('');
+      setRoadmapProofError(null);
+      announce(`Milestone evidence ${vars.trust}`);
+      pushToast({
+        tone: vars.trust === 'verified' ? 'success' : 'info',
+        title: vars.trust === 'verified' ? 'Milestone Proof Verified' : 'Milestone Proof Flagged',
+        description: vars.promoteSkill
+          ? `Verified evidence and promoted "${vars.promoteSkill}" to student skills.`
+          : 'Updated roadmap evidence verification status.',
+      });
+    },
+    onError: (err: unknown) => {
+      setRoadmapProofError(
+        err instanceof Error ? err.message : 'Unable to update milestone evidence',
+      );
+    },
+  });
 
   const massNotifyMutation = useMutation({
     mutationFn: sendMassDiscrepancyNotifications,
@@ -778,41 +902,6 @@ export function VerificationsPage() {
         subtitle="Reconcile student-entered academics deterministically against university exam records, resolve flagged discrepancies, and audit transcript PDFs."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div role="tablist" aria-label="Verification workspace mode" className="seg">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={consoleMode === 'ledger'}
-                onClick={() => setConsoleMode('ledger')}
-                style={
-                  consoleMode === 'ledger'
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                Ledger Discrepancies ({discrepancyQuery.data?.summary.blockingStudentsCount ?? 0})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={consoleMode === 'claims'}
-                onClick={() => setConsoleMode('claims')}
-                style={
-                  consoleMode === 'claims'
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                PDF &amp; Portfolio Claims (
-                {(queueQuery.data?.documents.filter((d) => d.verificationStatus === 'pending').length ?? 0) +
-                  (queueQuery.data?.academicClaims.filter((a) => a.academicVerificationStatus === 'pending')
-                    .length ?? 0) +
-                  (queueQuery.data?.projects.filter((p) => p.verificationStatus === 'pending').length ?? 0) +
-                  (queueQuery.data?.achievements.filter((a) => a.verificationStatus === 'pending').length ??
-                    0)}
-                )
-              </button>
-            </div>
             {consoleMode === 'ledger' && (discrepancyQuery.data?.summary.blockingStudentsCount ?? 0) > 0 && (
               <Button
                 variant="outline"
@@ -871,6 +960,40 @@ export function VerificationsPage() {
             )}
           </div>
         }
+        tabs={
+          <HubTabBar
+            ariaLabel="Verification workspace mode"
+            activeId={consoleMode}
+            onChange={setConsoleMode}
+            tabs={[
+              {
+                id: 'ledger',
+                label: 'Ledger Discrepancies',
+                count: discrepancyQuery.data?.summary.blockingStudentsCount ?? 0,
+              },
+              {
+                id: 'claims',
+                label: 'PDF & Portfolio Claims',
+                count:
+                  (queueQuery.data?.documents.filter((d) => d.verificationStatus === 'pending').length ?? 0) +
+                  (queueQuery.data?.academicClaims.filter((a) => a.academicVerificationStatus === 'pending')
+                    .length ?? 0) +
+                  (queueQuery.data?.projects.filter((p) => p.verificationStatus === 'pending').length ?? 0) +
+                  (queueQuery.data?.achievements.filter((a) => a.verificationStatus === 'pending').length ?? 0),
+              },
+              ...(canRoadmapVerify
+                ? [
+                    {
+                      id: 'roadmap' as const,
+                      label: 'Milestone Proofs',
+                      count: (roadmapProofsQuery.data?.items ?? []).filter((e) => e.trust !== 'verified')
+                        .length,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        }
       />
 
       {consoleMode === 'ledger' ? (
@@ -879,7 +1002,11 @@ export function VerificationsPage() {
           {discrepancyQuery.data && (
             <SurfaceCard padding="none" className="overflow-hidden">
               <div className="grid grid-cols-2 divide-y divide-[var(--border)] sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
-                <div className="p-4">
+                <button
+                  type="button"
+                  onClick={() => setLedgerStatusFilter('resolved_synced_to_ledger')}
+                  className="p-4 text-left transition-colors hover:bg-[var(--surface-muted)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-inset"
+                >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
                     Auto-Verified Cohort
                   </p>
@@ -890,31 +1017,53 @@ export function VerificationsPage() {
                       / {discrepancyQuery.data.summary.totalCohortStudentsCount}
                     </span>
                   </p>
-                </div>
-                <div className="p-4">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLedgerStatusFilter('open')}
+                  className={`p-4 text-left transition-colors hover:bg-[var(--surface-muted)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-inset ${
+                    ledgerStatusFilter === 'open' ? 'bg-[var(--accent-surface)]/30' : ''
+                  }`}
+                >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
                     Open Blocking Flags
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--warning)]">
                     {discrepancyQuery.data.summary.openCount}
                   </p>
-                </div>
-                <div className="p-4">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLedgerStatusFilter('student_submitted_fix')}
+                  className={`p-4 text-left transition-colors hover:bg-[var(--surface-muted)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-inset ${
+                    ledgerStatusFilter === 'student_submitted_fix'
+                      ? 'bg-[var(--accent-surface)]/30'
+                      : ''
+                  }`}
+                >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
                     Student Fixes Pending
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--primary)]">
                     {discrepancyQuery.data.summary.studentFixCount}
                   </p>
-                </div>
-                <div className="p-4">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLedgerStatusFilter('resolved_synced_to_ledger')}
+                  className={`p-4 text-left transition-colors hover:bg-[var(--surface-muted)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-inset ${
+                    ledgerStatusFilter === 'resolved_synced_to_ledger'
+                      ? 'bg-[var(--accent-surface)]/30'
+                      : ''
+                  }`}
+                >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-foreground)]">
                     Resolved / Reconciled
                   </p>
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums text-[var(--success)]">
                     {discrepancyQuery.data.summary.resolvedCount}
                   </p>
-                </div>
+                </button>
               </div>
             </SurfaceCard>
           )}
@@ -1177,45 +1326,27 @@ export function VerificationsPage() {
       ) : (
         <>
           {/* Category Filter Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="tablist" aria-label="Claim category filter" className="seg max-w-full overflow-x-auto">
-              {(
-                [
-                  {
-                    id: 'all',
-                    label: `All (${
-                      filteredDocuments.length +
-                      filteredAcademicClaims.length +
-                      filteredProjects.length +
-                      filteredAchievements.length
-                    })`,
-                  },
-                  { id: 'document', label: `PDF Documents (${filteredDocuments.length})` },
-                  { id: 'academic', label: `Academic Marks (${filteredAcademicClaims.length})` },
-                  { id: 'project', label: `Projects (${filteredProjects.length})` },
-                  { id: 'achievement', label: `Achievements (${filteredAchievements.length})` },
-                ] as const
-              ).map((tab) => {
-                const active = category === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setCategory(tab.id)}
-                    style={
-                      active
-                        ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                        : undefined
-                    }
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <HubTabBar
+            ariaLabel="Claim category filter"
+            size="sm"
+            activeId={category}
+            onChange={setCategory}
+            tabs={[
+              {
+                id: 'all',
+                label: 'All',
+                count:
+                  filteredDocuments.length +
+                  filteredAcademicClaims.length +
+                  filteredProjects.length +
+                  filteredAchievements.length,
+              },
+              { id: 'document', label: 'PDF Documents', count: filteredDocuments.length },
+              { id: 'academic', label: 'Academic Marks', count: filteredAcademicClaims.length },
+              { id: 'project', label: 'Projects', count: filteredProjects.length },
+              { id: 'achievement', label: 'Achievements', count: filteredAchievements.length },
+            ]}
+          />
 
           <FilterToolbar
             search={search}
@@ -1664,30 +1795,17 @@ export function VerificationsPage() {
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
                   Submitted Achievements &amp; Certifications ({filteredAchievements.length})
                 </h2>
-                <div role="tablist" aria-label="Achievement issuer affiliation filter" className="seg">
-                  {(
-                    [
-                      { id: 'all', label: 'All Issuers' },
-                      { id: 'kle_tech_affiliated', label: 'KLE Tech Affiliated' },
-                      { id: 'external', label: 'External' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={achievementAffiliationFilter === opt.id}
-                      onClick={() => setAchievementAffiliationFilter(opt.id)}
-                      style={
-                        achievementAffiliationFilter === opt.id
-                          ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                          : undefined
-                      }
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+                <HubTabBar
+                  ariaLabel="Achievement issuer affiliation filter"
+                  size="sm"
+                  activeId={achievementAffiliationFilter}
+                  onChange={setAchievementAffiliationFilter}
+                  tabs={[
+                    { id: 'all', label: 'All Issuers' },
+                    { id: 'kle_tech_affiliated', label: 'KLE Tech Affiliated' },
+                    { id: 'external', label: 'External' },
+                  ]}
+                />
               </div>
               {filteredAchievements.length === 0 ? (
                 <EmptyState
@@ -1841,6 +1959,171 @@ export function VerificationsPage() {
         </div>
           )}
         </>
+      )}
+
+      {consoleMode === 'roadmap' && canRoadmapVerify && (
+        <div className="space-y-4">
+          <SurfaceCard padding="sm" className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0 flex-1 max-w-md">
+              <SearchInput
+                label="Search Milestone Proofs"
+                value={roadmapSearch}
+                onChange={setRoadmapSearch}
+                placeholder="Student name, USN, skill topic, or phase..."
+              />
+            </div>
+            {roadmapSearch && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setRoadmapSearch('');
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('search');
+                  setSearchParams(next, { replace: true });
+                }}
+              >
+                Reset Search
+              </Button>
+            )}
+          </SurfaceCard>
+          {roadmapProofsQuery.isLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-36" />
+              <Skeleton className="h-36" />
+            </div>
+          ) : roadmapProofsQuery.isError ? (
+            <ErrorState
+              message={
+                roadmapProofsQuery.error instanceof Error
+                  ? roadmapProofsQuery.error.message
+                  : 'Unable to load student roadmap proofs'
+              }
+              onRetry={() => void roadmapProofsQuery.refetch()}
+            />
+          ) : (() => {
+            const q = roadmapSearch.trim().toLowerCase();
+            const filteredProofs = (roadmapProofsQuery.data?.items ?? []).filter((item) => {
+              if (!q) return true;
+              return (
+                item.studentName.toLowerCase().includes(q) ||
+                item.studentRollNumber.toLowerCase().includes(q) ||
+                item.studentDepartment.toLowerCase().includes(q) ||
+                item.milestoneTitle.toLowerCase().includes(q) ||
+                item.milestonePhase.toLowerCase().includes(q) ||
+                item.urlOrText.toLowerCase().includes(q)
+              );
+            });
+            if (filteredProofs.length === 0) {
+              return (
+                <EmptyState
+                  title={
+                    roadmapSearch
+                      ? 'No milestone proofs match this search'
+                      : 'No milestone proofs submitted yet'
+                  }
+                  description={
+                    roadmapSearch
+                      ? 'Clear the search filter to review all pending roadmap milestone evidence.'
+                      : 'When students attach links, certificates, or reflection notes to their placement roadmap milestones, they will appear here for faculty sign-off.'
+                  }
+                  actionLabel={roadmapSearch ? 'Reset Search' : undefined}
+                  onAction={roadmapSearch ? () => setRoadmapSearch('') : undefined}
+                />
+              );
+            }
+            return (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {filteredProofs.map((item) => {
+                const isUrl = item.urlOrText.startsWith('http://') || item.urlOrText.startsWith('https://');
+                return (
+                  <SurfaceCard key={item.evidenceId} className="flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono text-[var(--muted-foreground)]">
+                            {item.studentName} ({item.studentRollNumber}) · {item.studentDepartment}
+                          </p>
+                          <h3 className="mt-0.5 text-base font-semibold text-[var(--foreground)]">
+                            {item.milestoneTitle}
+                          </h3>
+                          <p className="text-xs text-[var(--muted-foreground)] capitalize">
+                            Phase: {item.milestonePhase} · Proof type: {item.kind}
+                          </p>
+                        </div>
+                        <Badge
+                          tone={
+                            item.trust === 'verified'
+                              ? 'success'
+                              : item.trust === 'unverified'
+                                ? 'warning'
+                                : 'info'
+                          }
+                          label={item.trust.replace(/_/g, ' ')}
+                        />
+                      </div>
+
+                      <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-2.5 text-xs">
+                        {isUrl ? (
+                          <a
+                            href={item.urlOrText}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 break-all font-mono text-[var(--primary)] hover:underline"
+                          >
+                            {item.urlOrText}
+                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <p className="text-[var(--foreground)]">{item.urlOrText}</p>
+                        )}
+                      </div>
+
+                      {item.verificationNote && (
+                        <p className="text-xs text-[var(--muted-foreground)]">
+                          Note: {item.verificationNote}
+                          {item.verifiedByName ? ` — ${item.verifiedByName}` : ''}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<XCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() => {
+                          setRoadmapProofError(null);
+                          setRoadmapProofNote(item.verificationNote ?? '');
+                          setRoadmapPromoteSkill('');
+                          setRoadmapProofTarget({ item, trust: 'unverified' });
+                        }}
+                      >
+                        Mark Unverified
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() => {
+                          setRoadmapProofError(null);
+                          setRoadmapProofNote(
+                            item.verificationNote ?? 'Verified roadmap milestone submission.',
+                          );
+                          setRoadmapPromoteSkill('');
+                          setRoadmapProofTarget({ item, trust: 'verified' });
+                        }}
+                      >
+                        Verify &amp; Promote Skill
+                      </Button>
+                    </div>
+                  </SurfaceCard>
+                );
+                })}
+              </div>
+            );
+          })()}
+        </div>
       )}
 
       {consoleMode === 'ledger' && canBulkVerify && (
@@ -2500,6 +2783,79 @@ export function VerificationsPage() {
             />
           )
         )}
+      </ModalDialog>
+      {/* Roadmap Milestone Evidence Verification Modal */}
+      <ModalDialog
+        isOpen={roadmapProofTarget !== null}
+        onClose={() => setRoadmapProofTarget(null)}
+        title={
+          roadmapProofTarget?.trust === 'verified'
+            ? 'Verify Milestone Proof & Promote Skill'
+            : 'Mark Milestone Proof Unverified'
+        }
+        description={
+          roadmapProofTarget
+            ? `${roadmapProofTarget.item.studentName} (${roadmapProofTarget.item.studentRollNumber}) · ${roadmapProofTarget.item.milestoneTitle}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setRoadmapProofTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={roadmapProofTarget?.trust === 'verified' ? 'primary' : 'outline'}
+              isLoading={verifyRoadmapProofMutation.isPending}
+              onClick={() => {
+                if (!roadmapProofTarget) return;
+                setRoadmapProofError(null);
+                const parsed = verifyMilestoneEvidenceSchema.safeParse({
+                  trust: roadmapProofTarget.trust,
+                  verificationNote: roadmapProofNote.trim() || undefined,
+                  promoteSkill:
+                    roadmapProofTarget.trust === 'verified' && roadmapPromoteSkill.trim()
+                      ? roadmapPromoteSkill.trim()
+                      : undefined,
+                });
+                if (!parsed.success) {
+                  setRoadmapProofError(
+                    parsed.error.issues[0]?.message ?? 'Review verification note or skill name.',
+                  );
+                  return;
+                }
+                verifyRoadmapProofMutation.mutate({
+                  evidenceId: roadmapProofTarget.item.evidenceId,
+                  ...parsed.data,
+                });
+              }}
+            >
+              {roadmapProofTarget?.trust === 'verified' ? 'Confirm Verification' : 'Confirm Unverified'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {roadmapProofError && (
+            <Alert tone="error" title="Validation Error" description={roadmapProofError} />
+          )}
+          {roadmapProofTarget?.trust === 'verified' && (
+            <Input
+              label="Optional Skill to Promote to Verified Portfolio"
+              value={roadmapPromoteSkill}
+              onChange={(e) => setRoadmapPromoteSkill(e.target.value)}
+              placeholder="e.g. Docker, PostgreSQL, System Design"
+              hint="Promoted skills become visible to recruiters under Verified Prep Skills."
+            />
+          )}
+          <Textarea
+            label="Faculty Verification Note"
+            rows={3}
+            value={roadmapProofNote}
+            onChange={(e) => setRoadmapProofNote(e.target.value)}
+            placeholder="Record credential audit remarks or revision guidance..."
+          />
+        </div>
       </ModalDialog>
     </div>
   );

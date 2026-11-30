@@ -4,134 +4,15 @@ import { cn } from '../../lib/cn.ts';
 import { useCountUp, useHeroStackPointer, usePrefersReducedMotion } from '../../lib/motion.ts';
 
 /* ============================================================================
- * 1. Spatial Atmosphere + 70-Particle Interactive Depth Canvas
+ * 1. Lightweight Static Spatial Atmosphere (Zero RAF Loop)
  * ========================================================================== */
 
-interface DepthParticle {
-  x: number;
-  y: number;
-  z: number;
-}
-
 export function SpatialAtmosphere() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const reducedMotion = usePrefersReducedMotion();
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || typeof window === 'undefined') return;
-    let ctx: CanvasRenderingContext2D | null = null;
-    try {
-      ctx = canvas.getContext('2d');
-    } catch {
-      return;
-    }
-    if (!ctx) return;
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-    let mx = 0;
-    let my = 0;
-    let rafId = 0;
-    let color = '#3b82f6';
-    let lastDrawMs = 0;
-
-    const readAccentColor = () => {
-      const cssAcc = getComputedStyle(document.documentElement)
-        .getPropertyValue('--acc')
-        .trim();
-      if (cssAcc) color = cssAcc;
-    };
-    readAccentColor();
-
-    const themeObserver = new MutationObserver(() => {
-      readAccentColor();
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme', 'class'],
-    });
-
-    const particles: DepthParticle[] = Array.from({ length: 36 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      z: Math.random() * 0.9 + 0.1,
-    }));
-
-    const handleResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && width > 0 && height > 0) {
-        mx = event.clientX / width - 0.5;
-        my = event.clientY / height - 0.5;
-      }
-    };
-
-    const draw = (now: number) => {
-      if (!ctx) return;
-      if (document.hidden) {
-        rafId = 0;
-        return;
-      }
-
-      // Pace background canvas smoothly (~30fps) to leave main-thread headroom for UI interactions
-      if (now - lastDrawMs >= 32 || lastDrawMs === 0) {
-        lastDrawMs = now;
-        ctx.clearRect(0, 0, width, height);
-        ctx.fillStyle = color;
-
-        for (const p of particles) {
-          if (!reducedMotion) {
-            p.y -= 0.0005 * p.z;
-            if (p.y < 0) p.y = 1;
-          }
-          const x = p.x * width - mx * 45 * p.z;
-          const y = p.y * height - my * 45 * p.z;
-          ctx.globalAlpha = 0.2 + p.z * 0.42;
-          ctx.beginPath();
-          ctx.arc(x, y, p.z * 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(draw);
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden && !reducedMotion && !rafId) {
-        lastDrawMs = 0;
-        rafId = window.requestAnimationFrame(draw);
-      }
-    };
-
-    window.addEventListener('resize', handleResize, { passive: true });
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    rafId = window.requestAnimationFrame(draw);
-
-    return () => {
-      themeObserver.disconnect();
-      window.removeEventListener('resize', handleResize);
-      window.removeEventListener('pointermove', handlePointerMove);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [reducedMotion]);
-
   return (
     <div className="atmo" aria-hidden="true">
       <div className="aurora" />
-      <div className="orb a" />
-      <div className="orb b" />
       <div className="floor" />
       <div className="horizon" />
-      <canvas ref={canvasRef} id="fx" />
-      <div className="grain" />
     </div>
   );
 }

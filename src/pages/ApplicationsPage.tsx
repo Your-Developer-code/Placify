@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Award, CalendarClock, Download, Layers, ShieldCheck, Star, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   APPLICATION_STATUSES,
+  CAMPUS_DEPARTMENTS,
   INTERVIEW_MODES,
   bulkIssueOffersSchema,
   bulkScheduleInterviewsSchema,
@@ -80,6 +81,32 @@ export function ApplicationsPage({ embedded = false }: { embedded?: boolean } = 
   const [statusFilter, setStatusFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const driveParam = searchParams.get('driveId');
+    if (driveParam !== null) {
+      setDriveIdFilter(driveParam);
+      setPage(1);
+    }
+    const statusParam = searchParams.get('status');
+    if (
+      statusParam === 'all' ||
+      (statusParam && (APPLICATION_STATUSES as readonly string[]).includes(statusParam))
+    ) {
+      setStatusFilter(statusParam);
+      setPage(1);
+    }
+    const deptParam = searchParams.get('department');
+    if (deptParam !== null) {
+      setDepartmentFilter(deptParam);
+      setPage(1);
+    }
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+      setPage(1);
+    }
+  }, [searchParams]);
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [hrRosterDriveId, setHrRosterDriveId] = useState<number | null>(null);
 
@@ -733,15 +760,38 @@ export function ApplicationsPage({ embedded = false }: { embedded?: boolean } = 
                       }}
                       options={[
                         { value: 'all', label: 'All Departments' },
-                        { value: 'Computer Science & Engineering', label: 'CSE' },
-                        { value: 'Data Science & AI', label: 'Data Science & AI' },
-                        { value: 'Electrical Engineering', label: 'Electrical' },
-                        { value: 'Mechanical Engineering', label: 'Mechanical' },
+                        ...CAMPUS_DEPARTMENTS.map((dept) => ({ value: dept, label: dept })),
+                        ...(departmentFilter !== 'all' &&
+                        !(CAMPUS_DEPARTMENTS as readonly string[]).includes(departmentFilter)
+                          ? [{ value: departmentFilter, label: departmentFilter }]
+                          : []),
                       ]}
                     />
                   </div>
                 )}
               </div>
+              {(search || statusFilter !== 'all' || departmentFilter !== 'all' || driveIdFilter) && (
+                <div className="mt-3 flex items-center justify-end border-t border-[var(--border)] pt-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearch('');
+                      setStatusFilter('all');
+                      setDepartmentFilter('all');
+                      setDriveIdFilter('');
+                      setPage(1);
+                      const next = new URLSearchParams(searchParams);
+                      for (const key of ['search', 'status', 'department', 'driveId']) {
+                        next.delete(key);
+                      }
+                      setSearchParams(next, { replace: true });
+                    }}
+                  >
+                    Reset Filters
+                  </Button>
+                </div>
+              )}
             </SurfaceCard>
           </div>
         }

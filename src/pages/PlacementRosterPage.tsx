@@ -12,23 +12,29 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnalyticsPrepPage } from './AnalyticsPrepPage.tsx';
 import { OffersPage } from './OffersPage.tsx';
 import {
   STUDENT_PLACEMENT_OUTCOMES,
   isCampusPlacementOfficer,
+  type OfficerCohortReadinessSummary,
   type PlacementRosterResponse,
   type StudentPlacementOutcome,
   type StudentPlacementRosterItem,
 } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
-import { apiRequest, getInMemoryAuthToken } from '../lib/api-client.ts';
+import {
+  apiRequest,
+  getInMemoryAuthToken,
+  getOfficerCohortReadiness,
+} from '../lib/api-client.ts';
 import { formatInr, formatLpa, formatLpaRange } from '../lib/format-inr.ts';
 import {
   DataTable,
   FilterToolbar,
+  HubTabBar,
   KpiMetricTile,
   SlideOverDrawer,
   StatusBadge,
@@ -42,9 +48,11 @@ import {
   Button,
   Divider,
   ErrorState,
+  Heading,
   Select,
   Skeleton,
   SurfaceCard,
+  Text,
   type SemanticTone,
 } from '../components/primitives/index.ts';
 import { DataTableDirectoryTemplate, PageHeader } from '../components/templates/index.ts';
@@ -68,32 +76,68 @@ const OUTCOME_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'unplaced', label: 'Unplaced' },
 ];
 
+type RosterTab = 'roster' | 'readiness' | 'offers' | 'analytics';
+
 export function PlacementRosterPage() {
   const { user, can } = useAuth();
+  const navigate = useNavigate();
   const { pushToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isAdminHub = isCampusPlacementOfficer(user);
+  const canVerifyRoadmap = can('roadmap:verify');
+  const showHubTabs = isAdminHub || canVerifyRoadmap;
   const rawTab = searchParams.get('tab');
-  const activeTab: 'roster' | 'offers' | 'analytics' =
-    isAdminHub && (rawTab === 'offers' || rawTab === 'analytics') ? rawTab : 'roster';
-  const handleTabChange = (nextTab: 'roster' | 'offers' | 'analytics') => {
+  const activeTab: RosterTab =
+    isAdminHub && rawTab === 'offers'
+      ? 'offers'
+      : isAdminHub && rawTab === 'analytics'
+        ? 'analytics'
+        : canVerifyRoadmap && rawTab === 'readiness'
+          ? 'readiness'
+          : 'roster';
+
+  const handleTabChange = (nextTab: RosterTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', nextTab);
     setSearchParams(next, { replace: true });
   };
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const debouncedSearch = useDebouncedValue(search, 220);
-  const [outcomeFilter, setOutcomeFilter] = useState<string>('all');
-  const [departmentFilter, setDepartmentFilter] = useState<string>('all');
-  const [companyFilter, setCompanyFilter] = useState<string>('all');
+  const [outcomeFilter, setOutcomeFilter] = useState<string>(() => {
+    const raw = searchParams.get('outcome');
+    return raw && STUDENT_PLACEMENT_OUTCOMES.includes(raw as StudentPlacementOutcome) ? raw : 'all';
+  });
+  const [departmentFilter, setDepartmentFilter] = useState<string>(
+    () => searchParams.get('department') ?? 'all',
+  );
+  const [companyFilter, setCompanyFilter] = useState<string>(
+    () => searchParams.get('company') ?? 'all',
+  );
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<StudentPlacementRosterItem | null>(null);
   const [cachedFilterOptions, setCachedFilterOptions] = useState<{
     departments: string[];
     companies: string[];
   } | null>(null);
+
+  useEffect(() => {
+    const urlDept = searchParams.get('department');
+    const urlOutcome = searchParams.get('outcome');
+    const urlCompany = searchParams.get('company');
+    const urlSearch = searchParams.get('search');
+    if (urlDept !== null) setDepartmentFilter(urlDept);
+    if (urlOutcome !== null) {
+      setOutcomeFilter(
+        STUDENT_PLACEMENT_OUTCOMES.includes(urlOutcome as StudentPlacementOutcome)
+          ? urlOutcome
+          : 'all',
+      );
+    }
+    if (urlCompany !== null) setCompanyFilter(urlCompany);
+    if (urlSearch !== null) setSearch(urlSearch);
+  }, [searchParams]);
 
   const queryParams = new URLSearchParams();
   if (outcomeFilter !== 'all' && STUDENT_PLACEMENT_OUTCOMES.includes(outcomeFilter as StudentPlacementOutcome)) {
@@ -126,6 +170,12 @@ export function PlacementRosterPage() {
       );
     },
     placeholderData: keepPreviousData,
+  });
+
+  const cohortReadinessQuery = useQuery<OfficerCohortReadinessSummary>({
+    queryKey: ['officer-cohort-readiness', user?.uid],
+    queryFn: getOfficerCohortReadiness,
+    enabled: can('roadmap:verify'),
   });
 
   const isUnfiltered =
@@ -364,48 +414,75 @@ export function PlacementRosterPage() {
     </Button>
   ) : undefined;
 
+  const hasActiveFilters =
+    outcomeFilter !== 'all' ||
+    departmentFilter !== 'all' ||
+    companyFilter !== 'all' ||
+    search.trim().length > 0;
+
+  const resetAllFilters = () => {
+    setOutcomeFilter('all');
+    setDepartmentFilter('all');
+    setCompanyFilter('all');
+    setSearch('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('department');
+    next.delete('outcome');
+    next.delete('company');
+    next.delete('search');
+    setSearchParams(next, { replace: true });
+  };
+
   return (
     <>
-      {isAdminHub && (
+      {showHubTabs && (
         <PageHeader
           eyebrow="Cohort Outcome Ledger"
           title={
-            <>
-              Batch &amp; <span className="grad">Placement Outcomes</span>
-            </>
+            isAdminHub ? (
+              <>
+                Batch &amp; <span className="grad">Placement Outcomes</span>
+              </>
+            ) : (
+              'Student-Wise Placement Roster'
+            )
           }
-          subtitle="Monitor every graduating student’s placement status, inspect issued INR offers, and benchmark multi-year hiring analytics."
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <div role="tablist" aria-label="Batch and outcome views" className="seg">
-                {(
-                  [
-                    { id: 'roster', label: 'Student Roster' },
-                    { id: 'offers', label: 'Placement Offers' },
-                    { id: 'analytics', label: 'Cohort Analytics' },
-                  ] as const
-                ).map((tab) => {
-                  const selected = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => handleTabChange(tab.id)}
-                      style={
-                        selected
-                          ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                          : undefined
-                      }
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {activeTab === 'roster' && rosterExportAction}
-            </div>
+          subtitle={
+            isAdminHub
+              ? 'Monitor every graduating student’s placement status, cohort readiness clusters, issued INR offers, and multi-year hiring analytics.'
+              : scopedDept
+                ? `Scoped to ${scopedDept} · Inspect per-student placement outcomes and anonymized cohort skill-gap readiness.`
+                : 'Inspect per-student applications, interview trails, and cohort skill-gap readiness.'
+          }
+          action={activeTab === 'roster' ? rosterExportAction : undefined}
+          tabs={
+            <HubTabBar
+              ariaLabel="Batch and outcome views"
+              activeId={activeTab}
+              onChange={handleTabChange}
+              tabs={[
+                {
+                  id: 'roster',
+                  label: 'Student Roster',
+                  count: summary?.totalStudents,
+                },
+                ...(canVerifyRoadmap
+                  ? [
+                      {
+                        id: 'readiness' as const,
+                        label: 'Cohort Readiness',
+                        count: cohortReadinessQuery.data?.topSkillGaps.length,
+                      },
+                    ]
+                  : []),
+                ...(isAdminHub
+                  ? [
+                      { id: 'offers' as const, label: 'Placement Offers' },
+                      { id: 'analytics' as const, label: 'Cohort Analytics' },
+                    ]
+                  : []),
+              ]}
+            />
           }
         />
       )}
@@ -414,9 +491,120 @@ export function PlacementRosterPage() {
         <OffersPage embedded />
       ) : isAdminHub && activeTab === 'analytics' ? (
         <AnalyticsPrepPage embedded />
+      ) : canVerifyRoadmap && activeTab === 'readiness' ? (
+        <div className="space-y-6">
+          {cohortReadinessQuery.isLoading ? (
+            <Skeleton className="h-72" />
+          ) : cohortReadinessQuery.data ? (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <KpiMetricTile
+                  staggerMs={0}
+                  label="Students With Active Roadmaps"
+                  value={`${cohortReadinessQuery.data.studentsWithActiveRoadmap} / ${cohortReadinessQuery.data.totalStudentsInScope}`}
+                  context="Anonymized preparation telemetry"
+                  icon={<Users className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => handleTabChange('roster')}
+                />
+                <KpiMetricTile
+                  staggerMs={70}
+                  label="Verified Roadmap Proofs"
+                  value={cohortReadinessQuery.data.verifiedEvidenceCount}
+                  context="Faculty-authenticated milestone evidence"
+                  icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                  to="/verifications?tab=roadmap"
+                />
+                <KpiMetricTile
+                  staggerMs={140}
+                  label="Pending Proof Reviews"
+                  value={cohortReadinessQuery.data.pendingEvidenceCount}
+                  context="Click to authenticate queued evidence"
+                  icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+                  to="/verifications?tab=roadmap"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+                <SurfaceCard staggerMs={80} className="space-y-3">
+                  <div>
+                    <Heading level={3}>Top Cohort Skill Gaps</Heading>
+                    <Text muted size="xs">
+                      Click any skill cluster to review matching roadmap proofs in Verify &amp; Ledger.
+                    </Text>
+                  </div>
+                  {cohortReadinessQuery.data.topSkillGaps.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      No active skill-gap clusters recorded yet.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--border)] text-xs">
+                      {cohortReadinessQuery.data.topSkillGaps.map((gap) => (
+                        <li key={gap.skill} className="py-1 first:pt-0 last:pb-0">
+                          <Link
+                            to={`/verifications?tab=roadmap&search=${encodeURIComponent(gap.skill)}`}
+                            className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                          >
+                            <span className="font-semibold text-[var(--foreground)]">
+                              {gap.skill}
+                            </span>
+                            <span className="font-mono tabular-nums text-[var(--primary)]">
+                              {gap.studentCount} students ({gap.percentOfCohortWithRoadmap}%)
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SurfaceCard>
+
+                <SurfaceCard staggerMs={120} className="space-y-3">
+                  <div>
+                    <Heading level={3}>Department Roadmap Coverage</Heading>
+                    <Text muted size="xs">
+                      Click any department to filter the Student Roster directly.
+                    </Text>
+                  </div>
+                  {cohortReadinessQuery.data.departmentReadiness.length === 0 ? (
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      No department breakdown available.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--border)] text-xs">
+                      {cohortReadinessQuery.data.departmentReadiness.map((dept) => (
+                        <li key={dept.department} className="py-1 first:pt-0 last:pb-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDepartmentFilter(dept.department);
+                              handleTabChange('roster');
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 text-left transition-colors hover:bg-[var(--surface-muted)] cursor-pointer"
+                          >
+                            <span className="font-semibold text-[var(--foreground)]">
+                              {dept.department}
+                            </span>
+                            <span className="font-mono tabular-nums text-[var(--muted-foreground)]">
+                              {dept.activeRoadmaps}/{dept.totalStudents} roadmaps ·{' '}
+                              {dept.verifiedProofs} verified proofs
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SurfaceCard>
+              </div>
+            </>
+          ) : (
+            <ErrorState
+              message="Cohort readiness summary is currently unavailable."
+              onRetry={() => void cohortReadinessQuery.refetch()}
+            />
+          )}
+        </div>
       ) : (
         <DataTableDirectoryTemplate
-          hideHeader={isAdminHub}
+          hideHeader={showHubTabs}
           eyebrow="Cohort Outcome Ledger"
           title="Student-Wise Placement Roster"
           subtitle={
@@ -450,6 +638,7 @@ export function PlacementRosterPage() {
                   value={summary.totalStudents}
                   context={`${summary.totalApplications} total drive applications logged`}
                   icon={<Users className="h-4 w-4" aria-hidden="true" />}
+                  onClick={resetAllFilters}
                 />
                 <KpiMetricTile
                   tilt
@@ -458,6 +647,7 @@ export function PlacementRosterPage() {
                   value={`${summary.placedCount} (${summary.placementRatePercent}%)`}
                   context={`${summary.offerPendingCount} formal offers awaiting response`}
                   icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => setOutcomeFilter(outcomeFilter === 'placed' ? 'all' : 'placed')}
                 />
                 <KpiMetricTile
                   tilt
@@ -466,6 +656,9 @@ export function PlacementRosterPage() {
                   value={summary.interviewingCount}
                   context={`${summary.inReviewCount} shortlisted / review · ${summary.unplacedCount} awaiting`}
                   icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() =>
+                    setOutcomeFilter(outcomeFilter === 'interviewing' ? 'all' : 'interviewing')
+                  }
                 />
                 <KpiMetricTile
                   tilt
@@ -482,6 +675,7 @@ export function PlacementRosterPage() {
                       : 'Awaiting accepted offers'
                   }
                   icon={<Award className="h-4 w-4" aria-hidden="true" />}
+                  onClick={() => (isAdminHub ? handleTabChange('offers') : navigate('/analytics'))}
                 />
               </div>
             ) : null}
@@ -494,6 +688,13 @@ export function PlacementRosterPage() {
                 statusFilter={outcomeFilter}
                 onStatusFilterChange={setOutcomeFilter}
                 statusOptions={OUTCOME_OPTIONS}
+                extraActions={
+                  hasActiveFilters ? (
+                    <Button size="sm" variant="ghost" onClick={resetAllFilters}>
+                      Reset Filters
+                    </Button>
+                  ) : undefined
+                }
               />
 
               <SurfaceCard staggerMs={90} padding="sm">

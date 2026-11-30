@@ -4,11 +4,24 @@ import {
   type CompanyOutreachRecord,
   type ConvertOutreachToDriveInput,
   type CreateCompanyOutreachInput,
+  type CreateFeedbackAppealInput,
+  type ExtendOfferValidityInput,
+  type FeedbackAppealRecord,
   type MassDiscrepancyNotifyInput,
   type MassDiscrepancyNotifyResult,
   type MassDiscrepancyPreviewResponse,
+  type MilestoneEvidenceRecord,
+  type OfferRecord,
+  type OfficerCohortReadinessSummary,
+  type OfficerMilestoneEvidenceItem,
   type PlacementDrive,
+  type PrivacyConsent,
+  type ReleasedInterviewFeedback,
+  type ReleaseInterviewFeedbackInput,
+  type ResolveFeedbackAppealInput,
   type UpdateCompanyOutreachInput,
+  type UpdatePrivacyConsentInput,
+  type VerifyMilestoneEvidenceInput,
 } from '../contracts/index.ts';
 
 export class ApiClientError extends Error {
@@ -314,4 +327,69 @@ export function convertOutreachToDrive(
   );
 }
 
+export function extendOfferValidity(
+  offerId: number,
+  input: ExtendOfferValidityInput,
+): Promise<OfferRecord> {
+  return apiRequest<OfferRecord>(`/api/offers/${offerId}/extend`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
 
+export function releaseInterviewFeedback(
+  interviewId: number,
+  input: ReleaseInterviewFeedbackInput,
+): Promise<ReleasedInterviewFeedback> {
+  return apiRequest<ReleasedInterviewFeedback>(`/api/interviews/${interviewId}/release-feedback`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function createFeedbackAppeal(
+  interviewId: number,
+  input: CreateFeedbackAppealInput,
+): Promise<FeedbackAppealRecord> {
+  return apiRequest<FeedbackAppealRecord>(`/api/interviews/${interviewId}/appeal`, {
+    method: 'POST',
+    body: input,
+  });
+}
+
+export function resolveFeedbackAppeal(
+  appealId: number,
+  input: ResolveFeedbackAppealInput,
+): Promise<FeedbackAppealRecord> {
+  return apiRequest<FeedbackAppealRecord>(`/api/interviews/appeals/${appealId}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function listOfficerRoadmapVerifications(): Promise<{
+  items: OfficerMilestoneEvidenceItem[];
+}> {
+  return apiRequest<{ items: OfficerMilestoneEvidenceItem[] }>('/api/roadmap/verifications');
+}
+
+export function verifyMilestoneEvidence(
+  evidenceId: number,
+  input: VerifyMilestoneEvidenceInput,
+): Promise<MilestoneEvidenceRecord> {
+  return apiRequest<MilestoneEvidenceRecord>(`/api/roadmap/evidence/${evidenceId}/verify`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function getOfficerCohortReadiness(): Promise<OfficerCohortReadinessSummary> {
+  return apiRequest<OfficerCohortReadinessSummary>('/api/roadmap/cohort-readiness');
+}
+
+export function updatePrivacyConsent(input: UpdatePrivacyConsentInput): Promise<PrivacyConsent> {
+  return apiRequest<PrivacyConsent>('/api/privacy/consent', {
+    method: 'POST',
+    body: input,
+  });
+}

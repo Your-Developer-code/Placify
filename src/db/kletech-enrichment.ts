@@ -18,12 +18,12 @@ import {
 import { runCollegeLedgerSyncService } from '../server/services/verification-ledger-service.ts';
 
 export const OFFICER_AVATARS: Readonly<Record<string, string>> = {
-  'chandrashekhar.kerure@example.edu': '/src/assets/images/avatar_dean_kerure_1795767681979.jpg',
-  'anusha.kodolli@example.edu': '/src/assets/images/avatar_tpo_officer_1795767681353.jpg',
-  'r.c.patil@example.edu': '/src/assets/images/avatar_faculty_patil_1795781837099.jpg',
-  'tejas.rayangoudar@example.edu': '/src/assets/images/avatar_officer_tejas_1795781837359.jpg',
-  'recruiter.infosys@example.edu': '/src/assets/images/avatar_recruiter_lead_1795767683511.jpg',
-  'recruiter.ti@example.edu': '/src/assets/images/avatar_recruiter_male_1795781838296.jpg',
+  'arvind.deshpande@demo.placify.local': '/src/assets/images/avatar_dean_kerure_1795767681979.jpg',
+  'kavita.hegde@demo.placify.local': '/src/assets/images/avatar_tpo_officer_1795767681353.jpg',
+  'suresh.kamath@demo.placify.local': '/src/assets/images/avatar_faculty_patil_1795781837099.jpg',
+  'pramod.bhat@demo.placify.local': '/src/assets/images/avatar_officer_tejas_1795781837359.jpg',
+  'neha.sharma@demo.placify.local': '/src/assets/images/avatar_recruiter_lead_1795767683511.jpg',
+  'vikram.nair@demo.placify.local': '/src/assets/images/avatar_recruiter_male_1795781838296.jpg',
 };
 
 export const MALE_STUDENT_PORTRAITS = [
@@ -224,7 +224,7 @@ function buildFallbackCompanyMeta(companyName: string): CompanyEnrichmentMeta {
       industry: 'Automotive & Industrial Engineering',
       hq: 'Bengaluru / Pune, India',
       tier: 'Core Engineering Partner',
-      website: `https://example.edu/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
+      website: `https://demo.placify.local/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
       culture: 'Hands-on mechanical, EV powertrain, and embedded control systems development.',
       benefits: 'On-campus R&D immersion, medical insurance, and field relocation allowance.',
     };
@@ -234,7 +234,7 @@ function buildFallbackCompanyMeta(companyName: string): CompanyEnrichmentMeta {
       industry: 'Semiconductors & Embedded Hardware',
       hq: 'Bengaluru / Hyderabad, India',
       tier: 'Super Dream Core Partner',
-      website: `https://example.edu/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
+      website: `https://demo.placify.local/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
       culture: 'RTL design, physical verification, and SoC validation workflows.',
       benefits: 'Patent bonuses, RSU equity grants, and lab relocation assistance.',
     };
@@ -243,7 +243,7 @@ function buildFallbackCompanyMeta(companyName: string): CompanyEnrichmentMeta {
     industry: 'Enterprise Software & Technology Solutions',
     hq: 'Bengaluru, Karnataka',
     tier: 'Campus Recruiting Partner',
-    website: `https://example.edu/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
+    website: `https://demo.placify.local/partners/${lower.replace(/[^a-z0-9]+/g, '-')}`,
     culture: 'Agile product engineering squads with structured campus graduate onboarding.',
     benefits: 'Group medical insurance, technical certification budget, and hybrid flexibility.',
   };
@@ -343,7 +343,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
           benefitsSummary:
             c.benefitsSummary === 'UNPUBLISHED' ? meta.benefits : c.benefitsSummary,
           contactName: c.contactName ?? `${c.name} University Relations Desk`,
-          contactEmail: c.contactEmail ?? `campus.${slug}@example.edu`,
+          contactEmail: c.contactEmail ?? `campus.${slug}@demo.placify.local`,
           contactPhone: c.contactPhone ?? '+91-80-4100-2027',
           isSyntheticEstimate: true,
         })
@@ -450,12 +450,12 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
   const officerUsers = await db
     .select()
     .from(users)
-    .where(sql`${users.email} IN ('chandrashekhar.kerure@example.edu', 'anusha.kodolli@example.edu', 'tejas.rayangoudar@example.edu')`);
-  const kerureUser = officerUsers.find((u) => u.email === 'chandrashekhar.kerure@example.edu') ?? officerUsers[0];
-  const kodolliUser = officerUsers.find((u) => u.email === 'anusha.kodolli@example.edu') ?? officerUsers[0];
-  const tejasUser = officerUsers.find((u) => u.email === 'tejas.rayangoudar@example.edu') ?? officerUsers[0];
+    .where(sql`${users.email} IN ('arvind.deshpande@demo.placify.local', 'kavita.hegde@demo.placify.local', 'pramod.bhat@demo.placify.local')`);
+  const adminUser = officerUsers.find((u) => u.email === 'arvind.deshpande@demo.placify.local') ?? officerUsers[0];
+  const officerUser = officerUsers.find((u) => u.email === 'kavita.hegde@demo.placify.local') ?? officerUsers[0];
+  const mcaOfficerUser = officerUsers.find((u) => u.email === 'pramod.bhat@demo.placify.local') ?? officerUsers[0];
 
-  if (existingPipelineCount === 0 && open2027Drives.length > 0 && kodolliUser) {
+  if (existingPipelineCount === 0 && open2027Drives.length > 0 && officerUser) {
     const reservedRolls = new Set(['SYN27CSE001', 'SYN27ECE002', 'SYN27MEC003']);
     const pool = batch2027Students.filter(
       (s) => !reservedRolls.has(s.rollNumber) && Number(s.cgpa) >= 7.0,
@@ -520,11 +520,11 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
             locationOrLink:
               idx % 3 === 0
                 ? 'KLE Tech Placement Seminar Hall B, Vidyanagar'
-                : `https://example.edu/meet/kletech-${drive.id}-${appId}`,
+                : `https://demo.placify.local/meet/kletech-${drive.id}-${appId}`,
             interviewerName: `${drive.companyName} Technical Panel`,
             status: interviewStatus,
             notes: 'Synthetic Batch 2027 scheduling record for realistic placement pipeline depth.',
-            createdByUserId: kodolliUser.id,
+            createdByUserId: officerUser.id,
           })
           .returning({ id: interviews.id });
 
@@ -532,7 +532,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         if (ivId && status === 'rejected') {
           await db.insert(interviewScorecards).values({
             interviewId: ivId,
-            evaluatorUserId: kodolliUser.id,
+            evaluatorUserId: officerUser.id,
             evaluatorName: `${drive.companyName} Panelist`,
             technicalScore: 2,
             problemSolvingScore: 2,
@@ -548,17 +548,17 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
 
   // 5. Run initial Mock ERP college ledger sync if no sync run exists yet
   const syncCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(verificationSyncRuns);
-  if ((syncCountRes[0]?.cnt ?? 0) === 0 && kodolliUser) {
+  if ((syncCountRes[0]?.cnt ?? 0) === 0 && officerUser) {
     const actorSummary: UserSummary = {
-      id: kodolliUser.id,
-      uid: kodolliUser.uid,
-      email: kodolliUser.email,
-      fullName: kodolliUser.fullName,
-      role: kodolliUser.role,
-      accountStatus: kodolliUser.accountStatus,
-      assignedDepartment: kodolliUser.assignedDepartment,
-      staffTitle: kodolliUser.staffTitle,
-      avatarUrl: kodolliUser.avatarUrl,
+      id: officerUser.id,
+      uid: officerUser.uid,
+      email: officerUser.email,
+      fullName: officerUser.fullName,
+      role: officerUser.role,
+      accountStatus: officerUser.accountStatus,
+      assignedDepartment: officerUser.assignedDepartment,
+      staffTitle: officerUser.staffTitle,
+      avatarUrl: officerUser.avatarUrl,
     };
     await runCollegeLedgerSyncService(actorSummary, {
       adapter: 'mock_erp',
@@ -872,7 +872,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         affiliationBody: item.affiliationBody,
         credentialId: item.credentialId,
         achievedDate: item.achievedDate,
-        credentialUrl: `https://example.edu/credentials/${item.credentialId.toLowerCase()}`,
+        credentialUrl: `https://demo.placify.local/credentials/${item.credentialId.toLowerCase()}`,
         proofFileName: `${item.student.rollNumber}_${item.credentialId}.pdf`,
         proofMimeType: 'application/pdf',
         proofBase64: buildMinimalCertificatePdfBase64(
@@ -882,8 +882,8 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         ),
         description: item.description,
         verificationStatus: item.verificationStatus,
-        verifiedByUserId: item.verificationStatus === 'verified' ? (kodolliUser?.id ?? null) : null,
-        verifiedByName: item.verificationStatus === 'verified' ? (kodolliUser?.fullName ?? null) : null,
+        verifiedByUserId: item.verificationStatus === 'verified' ? (officerUser?.id ?? null) : null,
+        verifiedByName: item.verificationStatus === 'verified' ? (officerUser?.fullName ?? null) : null,
         verificationNote:
           item.verificationStatus === 'verified'
             ? 'Verified against KLE Technological University local chapter register.'
@@ -895,17 +895,17 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
 
   // 8. Seed Corporate Outreach Tracker (Placement Officer Pipeline) if empty
   const outreachCountRes = await db.select({ cnt: sql<number>`count(*)::int` }).from(companyOutreach);
-  if ((outreachCountRes[0]?.cnt ?? 0) === 0 && kodolliUser) {
-    const tpoMain = kodolliUser;
-    const tpoDean = kerureUser ?? kodolliUser;
-    const tpoMca = tejasUser ?? kodolliUser;
+  if ((outreachCountRes[0]?.cnt ?? 0) === 0 && officerUser) {
+    const tpoMain = officerUser;
+    const tpoDean = adminUser ?? officerUser;
+    const tpoMca = mcaOfficerUser ?? officerUser;
 
     const outreachSeed = [
       {
         companyName: 'Razorpay',
         industry: 'FinTech & Payments Infrastructure',
         hrContactName: 'Aditi Rao (University Talent Lead)',
-        hrEmail: 'campus.razorpay@example.edu',
+        hrEmail: 'campus.razorpay@demo.placify.local',
         hrPhone: '+91-80-6110-2027',
         stage: 'jd_received' as const,
         targetRoles: ['Backend Engineer - Payments', 'Frontend Engineer'],
@@ -920,7 +920,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'Ather Energy',
         industry: 'Electric Vehicles & Connected Mobility',
         hrContactName: 'Vikram Menon (Engineering Hiring)',
-        hrEmail: 'campus.ather@example.edu',
+        hrEmail: 'campus.ather@demo.placify.local',
         hrPhone: '+91-80-4880-2027',
         stage: 'contacted' as const,
         targetRoles: ['Embedded Firmware Engineer', 'Vehicle Controls Intern'],
@@ -935,7 +935,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'Schneider Electric',
         industry: 'Energy Management & Industrial Automation',
         hrContactName: 'Meera Nair (Early Careers India)',
-        hrEmail: 'campus.schneider@example.edu',
+        hrEmail: 'campus.schneider@demo.placify.local',
         hrPhone: '+91-80-4990-2027',
         stage: 'jd_received' as const,
         targetRoles: ['Graduate Engineer Trainee - Smart Grid', 'Embedded SW Engineer'],
@@ -950,7 +950,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'SAP Labs India',
         industry: 'Enterprise Cloud & ERP Platforms',
         hrContactName: 'Raghavendra Bhat (Campus Relations)',
-        hrEmail: 'campus.sap@example.edu',
+        hrEmail: 'campus.sap@demo.placify.local',
         hrPhone: '+91-80-4139-2027',
         stage: 'drive_scheduled' as const,
         targetRoles: ['Scholar@SAP Intern', 'Associate Developer'],
@@ -965,7 +965,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'PhonePe',
         industry: 'FinTech & Distributed Systems',
         hrContactName: 'Niharika Sharma (Talent Partner)',
-        hrEmail: 'campus.phonepe@example.edu',
+        hrEmail: 'campus.phonepe@demo.placify.local',
         hrPhone: '+91-80-6872-2027',
         stage: 'prospecting' as const,
         targetRoles: ['Software Engineer — Platform', 'Data Engineer'],
@@ -980,7 +980,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'L&T Technology Services',
         industry: 'ER&D & Engineering Consulting',
         hrContactName: 'Suresh Iyer (Campus Hiring Head)',
-        hrEmail: 'campus.ltts@example.edu',
+        hrEmail: 'campus.ltts@demo.placify.local',
         hrPhone: '+91-80-4210-2027',
         stage: 'onboarded' as const,
         targetRoles: ['Mechanical Design Engineer', 'Embedded Systems Trainee'],
@@ -995,7 +995,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'Lam Research',
         industry: 'Semiconductor Manufacturing Equipment',
         hrContactName: 'Priya Subramanian (University Recruiting)',
-        hrEmail: 'campus.lam@example.edu',
+        hrEmail: 'campus.lam@demo.placify.local',
         hrPhone: '+91-80-4450-2027',
         stage: 'contacted' as const,
         targetRoles: ['Mechanical Systems Engineer', 'Control Software Engineer'],
@@ -1010,7 +1010,7 @@ export async function ensureSyntheticKletechEnrichment(): Promise<void> {
         companyName: 'Infosys',
         industry: 'Enterprise IT & Digital Engineering',
         hrContactName: 'Campus Relations South Desk',
-        hrEmail: 'campus.infosys@example.edu',
+        hrEmail: 'campus.infosys@demo.placify.local',
         hrPhone: '+91-80-2852-2027',
         stage: 'onboarded' as const,
         targetRoles: ['System Engineer', 'Digital Engineer Specialist', 'Specialist Programmer - L1'],

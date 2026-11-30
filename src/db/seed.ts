@@ -30,6 +30,14 @@ async function runEnsureSeededDatabase(): Promise<void> {
   // Clear any legacy/incomplete seed state before loading strict KLE Tech ground-truth data
   await db.execute(sql`
     TRUNCATE TABLE
+      roadmap_activity_logs,
+      milestone_resources,
+      milestone_evidence,
+      milestone_sources,
+      milestone_tasks,
+      milestones,
+      roadmap_versions,
+      roadmaps,
       drive_roster_signoffs,
       verification_discrepancies,
       college_ledger_records,
@@ -72,7 +80,7 @@ async function runEnsureSeededDatabase(): Promise<void> {
 
 async function main(): Promise<void> {
   await ensureSeededDatabase();
-  console.log('Placify PostgreSQL database seeded with KLE Tech ground-truth dataset.');
+  console.log('Placify PostgreSQL database seeded with KLE Tech synthetic ground-truth dataset.');
 }
 
 const isCliEntry =

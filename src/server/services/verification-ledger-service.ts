@@ -3,6 +3,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   departmentMatches,
+  isDepartmentCoordinator,
   type BulkOperationResult,
   type BulkResolveDiscrepanciesInput,
   type DiscrepancyReasonCode,
@@ -1258,7 +1259,7 @@ export async function getDriveHrRosterService(
       drive,
     });
 
-    const employerOptIn = row.consent?.employerSharingOptIn ?? true;
+    const employerOptIn = row.consent?.employerSharingOptIn ?? false;
     const openDiscCount = row.student.openDiscrepancyCount ?? 0;
     const verStatus = row.student.academicVerificationStatus ?? 'pending';
 
@@ -1369,6 +1370,11 @@ export async function signoffDriveHrRosterService(
   driveId: number,
   input: DriveHrSignoffInput,
 ): Promise<DriveRosterSignoffRecord> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot freeze or sign off institutional HR eligibility rosters; contact a Campus Placement Officer.',
+    );
+  }
   const roster = await getDriveHrRosterService(actor, driveId);
   if (roster.blockedCandidates.length > 0 && !input.excludeBlockedWithReason) {
     throw new ConflictError(
@@ -1585,6 +1591,17 @@ export async function extractDocumentOcrService(
   const deptScope = resolveStaffDepartmentScope(actor);
   if (deptScope && row.student.department !== deptScope) {
     throw new ForbiddenError(`Department coordinator access is restricted to ${deptScope} documents`);
+  }
+
+  const consentRows = await db
+    .select({ aiProcessingOptIn: privacyConsents.aiProcessingOptIn })
+    .from(privacyConsents)
+    .where(eq(privacyConsents.userId, row.user.id))
+    .limit(1);
+  if (!consentRows[0]?.aiProcessingOptIn) {
+    throw new ForbiddenError(
+      'Document OCR extraction requires student DPDP AI Processing opt-in consent (/privacy). Deterministic College Ledger Sync remains available.',
+    );
   }
 
   const rawBuffer = Buffer.from(row.doc.contentBase64, 'base64');

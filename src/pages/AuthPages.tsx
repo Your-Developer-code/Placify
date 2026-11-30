@@ -36,51 +36,51 @@ interface CampusAccountPreset {
 
 const CAMPUS_ACCOUNT_PRESETS: readonly CampusAccountPreset[] = [
   {
-    label: 'Batch 2027 CSE Demo',
+    label: 'Aarav Deshmukh',
     roleLabel: 'Student · SYN27CSE001 (CSE)',
-    email: 'syn27cse001@example.edu',
+    email: 'aarav.deshmukh@demo.placify.local',
     password: 'Student@2027',
   },
   {
-    label: 'Infosys Talent Partner',
+    label: 'Neha Sharma',
     roleLabel: 'Recruiter · Infosys',
-    email: 'recruiter.infosys@example.edu',
+    email: 'neha.sharma@demo.placify.local',
     password: 'Infosys@2027',
   },
   {
-    label: 'Anusha Kodolli',
+    label: 'Kavita Hegde',
     roleLabel: 'Training & Placement Officer',
-    email: 'anusha.kodolli@example.edu',
-    password: 'Kodolli@2027',
+    email: 'kavita.hegde@demo.placify.local',
+    password: 'Officer@2027',
   },
   {
-    label: 'Prof. R. C. Patil',
+    label: 'Prof. Suresh Kamath',
     roleLabel: 'Faculty Placement Officer (CSE)',
-    email: 'r.c.patil@example.edu',
-    password: 'Patil@2027',
+    email: 'suresh.kamath@demo.placify.local',
+    password: 'Coordinator@2027',
   },
   {
-    label: 'Chandrashekhar Kerure',
+    label: 'Dr. Arvind Deshpande',
     roleLabel: 'Placement Officer · Admin',
-    email: 'chandrashekhar.kerure@example.edu',
-    password: 'Kerure@2027',
+    email: 'arvind.deshpande@demo.placify.local',
+    password: 'Admin@2027',
   },
   {
-    label: 'Texas Instruments Campus',
+    label: 'Vikram Nair',
     roleLabel: 'Recruiter · Texas Instruments',
-    email: 'recruiter.ti@example.edu',
+    email: 'vikram.nair@demo.placify.local',
     password: 'Texas@2027',
   },
   {
-    label: 'Batch 2027 ECE Demo',
+    label: 'Meera Kulkarni',
     roleLabel: 'Student · SYN27ECE002 (ECE)',
-    email: 'syn27ece002@example.edu',
+    email: 'meera.kulkarni@demo.placify.local',
     password: 'Student@2027',
   },
   {
-    label: 'Batch 2027 Mech Demo',
+    label: 'Rohan Joshi',
     roleLabel: 'Student · SYN27MEC003 (Mech · 1 Backlog)',
-    email: 'syn27mec003@example.edu',
+    email: 'rohan.joshi@demo.placify.local',
     password: 'Student@2027',
   },
 ];
@@ -210,7 +210,7 @@ export function LoginPage() {
             <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border)] pt-4 text-xs">
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
                 <p className="font-semibold text-[var(--foreground)]">Synthetic Cohort</p>
-                <p className="text-[11px] text-[var(--muted-foreground)]">@example.edu Sign-In</p>
+                <p className="text-[11px] text-[var(--muted-foreground)]">@demo.placify.local Sign-In</p>
               </div>
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--glass2)] p-2.5">
                 <p className="font-semibold text-[var(--foreground)]">VIKAS &amp; Ladder</p>
@@ -233,7 +233,7 @@ export function LoginPage() {
                 Sign in to <span className="grad">Placify</span>
               </Heading>
               <Text muted className="mt-1">
-                Students sign in with synthetic USN or @example.edu mail (e.g. SYN27CSE001). Placement officers &amp; recruiters use their institutional @example.edu email.
+                Students sign in with synthetic USN or @demo.placify.local mail (e.g. SYN27CSE001). Placement officers &amp; recruiters use their @demo.placify.local email.
               </Text>
             </div>
           </div>
@@ -268,11 +268,11 @@ export function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="SYN27CSE001 or syn27cse001@example.edu"
+              placeholder="SYN27CSE001 or aarav.deshmukh@demo.placify.local"
               hint={
                 parsedLoginUsn
                   ? `Resolved USN ${parsedLoginUsn.usn} · ${parsedLoginUsn.department ?? parsedLoginUsn.branchCode} · Batch ${parsedLoginUsn.graduationYear} (${parsedLoginUsn.email})`
-                  : 'Accepts bare USN (SYN27CSE001) or @example.edu officer/recruiter email.'
+                  : 'Accepts bare USN (SYN27CSE001) or @demo.placify.local officer/recruiter email.'
               }
             />
             <Input
@@ -496,7 +496,7 @@ export function RegisterPage() {
                   Create <span className="grad">Placify Account</span>
                 </Heading>
                 <Text muted className="mt-1">
-                  Students receive instant access with synthetic USN / @example.edu mail. Recruiter &amp; Placement Officer accounts require Admin approval.
+                  Students receive instant access with synthetic USN / @demo.placify.local mail. Recruiter &amp; Placement Officer accounts require Admin approval.
                 </Text>
               </div>
             </div>
@@ -515,7 +515,7 @@ export function RegisterPage() {
             <Input
               label={
                 role === 'student'
-                  ? 'Synthetic USN or @example.edu Mail'
+                  ? 'Synthetic USN or @demo.placify.local Mail'
                   : 'Institutional or Corporate Email'
               }
               type="text"
@@ -525,8 +525,8 @@ export function RegisterPage() {
               onChange={(e) => handleIdentifierChange(e.target.value)}
               placeholder={
                 role === 'student'
-                  ? 'SYN27CSE301 or syn27cse301@example.edu'
-                  : 'coordinator@example.edu'
+                  ? 'SYN27CSE301 or syn27cse301@demo.placify.local'
+                  : 'coordinator@demo.placify.local'
               }
               hint={
                 detectedUsn
@@ -605,7 +605,7 @@ export function RegisterPage() {
                 value={rollNumber}
                 onChange={(e) => setRollNumber(e.target.value)}
                 placeholder="SYN27CSE301"
-                hint="Auto-filled when entering a valid synthetic USN or @example.edu email."
+                hint="Auto-filled when entering a valid synthetic USN or @demo.placify.local email."
               />
             )}
 

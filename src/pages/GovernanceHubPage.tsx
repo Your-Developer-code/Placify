@@ -1,6 +1,7 @@
 import { ClipboardList, Scale, ShieldAlert, UserCog } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext.tsx';
+import { HubTabBar } from '../components/composites/index.ts';
 import { ErrorState } from '../components/primitives/index.ts';
 import { PageHeader } from '../components/templates/index.ts';
 import { AuditLogsPage } from './AuditLogsPage.tsx';
@@ -50,37 +51,26 @@ export function GovernanceHubPage() {
           </>
         }
         subtitle="Approve faculty verifiers and recruiters, enforce Dream & Super-Dream tier rules, process privacy erasures, and inspect append-only audits."
-        action={
-          <div role="tablist" aria-label="Governance sections" className="seg max-w-full overflow-x-auto">
-            {GOVERNANCE_TABS.map((tab) => {
-              const isSelected = tab.id === activeTab;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleTabChange(tab.id)}
-                  className="inline-flex items-center gap-1.5"
-                  style={
-                    isSelected
-                      ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                      : undefined
-                  }
-                >
-                  {tab.id === 'users' && <UserCog className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {tab.id === 'policy' && <Scale className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {tab.id === 'deletions' && (
-                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {tab.id === 'audit' && (
-                    <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        tabs={
+          <HubTabBar
+            ariaLabel="Governance sections"
+            activeId={activeTab}
+            onChange={handleTabChange}
+            tabs={GOVERNANCE_TABS.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+              icon:
+                tab.id === 'users' ? (
+                  <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : tab.id === 'policy' ? (
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : tab.id === 'deletions' ? (
+                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                ),
+            }))}
+          />
         }
       />
 

@@ -171,7 +171,7 @@ export function NotificationBellPopover({
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] backdrop-blur-md transition-colors cursor-pointer"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -293,6 +293,7 @@ export function ConsentTogglePanel({
     analyticsOptIn: boolean;
     employerSharingOptIn: boolean;
     communicationsOptIn: boolean;
+    aiProcessingOptIn: boolean;
   }) => void;
   isSaving: boolean;
 }) {
@@ -301,7 +302,7 @@ export function ConsentTogglePanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-[var(--foreground)]">
-            Privacy & Data Sharing Consents
+            Privacy &amp; Data Sharing Consents
           </h2>
           <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
             Policy version {consent.policyVersion} · Last updated{' '}
@@ -323,6 +324,7 @@ export function ConsentTogglePanel({
                 analyticsOptIn: consent.analyticsOptIn,
                 employerSharingOptIn: checked,
                 communicationsOptIn: consent.communicationsOptIn,
+                aiProcessingOptIn: consent.aiProcessingOptIn,
               })
             }
           />
@@ -338,6 +340,7 @@ export function ConsentTogglePanel({
                 analyticsOptIn: checked,
                 employerSharingOptIn: consent.employerSharingOptIn,
                 communicationsOptIn: consent.communicationsOptIn,
+                aiProcessingOptIn: consent.aiProcessingOptIn,
               })
             }
           />
@@ -353,6 +356,23 @@ export function ConsentTogglePanel({
                 analyticsOptIn: consent.analyticsOptIn,
                 employerSharingOptIn: consent.employerSharingOptIn,
                 communicationsOptIn: checked,
+                aiProcessingOptIn: consent.aiProcessingOptIn,
+              })
+            }
+          />
+        </div>
+        <div className="py-3">
+          <Switch
+            label="AI-Assisted Preparation & Document OCR"
+            description="DPDP explicit consent for Gemini Placement Guidance Bot, AI roadmap refinement, YouTube Search grounding, and PII-redacted transcript OCR extraction."
+            checked={consent.aiProcessingOptIn}
+            disabled={isSaving}
+            onChange={(checked) =>
+              onSave({
+                analyticsOptIn: consent.analyticsOptIn,
+                employerSharingOptIn: consent.employerSharingOptIn,
+                communicationsOptIn: consent.communicationsOptIn,
+                aiProcessingOptIn: checked,
               })
             }
           />

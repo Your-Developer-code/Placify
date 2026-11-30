@@ -10,8 +10,18 @@ import { findUserByUid, upsertFirebaseUser } from '../repositories/placement-rep
 export const SESSION_COOKIE_NAME = 'cf_session';
 const SESSION_PREFIX = 'cf1.';
 
-function getSessionSecret(): string {
-  return process.env.SESSION_SECRET ?? 'placify-dev-session-secret-change-in-prod';
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+let fallbackSessionSecret: string | null = null;
+
+export function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured && configured.length > 0) {
+    return configured;
+  }
+  if (!fallbackSessionSecret) {
+    fallbackSessionSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return fallbackSessionSecret;
 }
 
 export function signSessionToken(uid: string, role: UserRole): string {
@@ -46,10 +56,17 @@ export function verifySessionToken(rawToken: string): { uid: string; role: UserR
       parsed !== null &&
       'uid' in parsed &&
       'role' in parsed &&
+      'iat' in parsed &&
       typeof parsed.uid === 'string' &&
       typeof parsed.role === 'string' &&
+      typeof parsed.iat === 'number' &&
+      Number.isFinite(parsed.iat) &&
       (USER_ROLES as readonly string[]).includes(parsed.role)
     ) {
+      const ageMs = Date.now() - parsed.iat;
+      if (ageMs > SESSION_MAX_AGE_MS || ageMs < -60_000) {
+        return null;
+      }
       return { uid: parsed.uid, role: parsed.role as UserRole };
     }
     return null;
@@ -77,7 +94,7 @@ export function setSessionCookie(req: Request, res: Response, uid: string, role:
     sameSite: https ? 'none' : 'lax',
     secure: https,
     path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: SESSION_MAX_AGE_MS,
   });
   return token;
 }
@@ -203,6 +220,25 @@ export function requirePermission(permission: Permission) {
     }
     if (!hasPermission(req.authUser.role, permission)) {
       next(new ForbiddenError(`Role "${req.authUser.role}" lacks "${permission}" permission`));
+      return;
+    }
+    next();
+  };
+}
+
+export function requireAnyPermission(...permissions: Permission[]) {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
+    if (!req.authUser) {
+      next(new UnauthorizedError('Authentication required'));
+      return;
+    }
+    const role = req.authUser.role;
+    if (!permissions.some((permission) => hasPermission(role, permission))) {
+      next(
+        new ForbiddenError(
+          `Role "${role}" lacks any required permission (${permissions.join(', ')})`,
+        ),
+      );
       return;
     }
     next();

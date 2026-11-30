@@ -5,10 +5,15 @@ import type {
   CandidateInviteRecord,
   CandidateShortlistRecord,
   CreateAnnouncementInput,
+  CreateFeedbackAppealInput,
   CreateInterviewScorecardInput,
   DocumentType,
+  FeedbackAppealRecord,
   InterviewConflictDetail,
   InterviewScorecardRecord,
+  ReleasedInterviewFeedback,
+  ReleaseInterviewFeedbackInput,
+  ResolveFeedbackAppealInput,
   StudentDocumentMeta,
   UpdateUserGovernanceInput,
   UploadStudentDocumentInput,
@@ -21,6 +26,7 @@ import {
   candidateInvites,
   candidateShortlists,
   drives,
+  feedbackAppeals,
   interviewScorecards,
   interviews,
   notifications,
@@ -30,7 +36,13 @@ import {
   students,
   users,
 } from '../../db/schema.ts';
-import { BadRequestError, InternalServerError, NotFoundError } from '../errors.ts';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  InternalServerError,
+  NotFoundError,
+} from '../errors.ts';
 import { logger } from '../logger.ts';
 import { hashPassword } from '../password.ts';
 
@@ -300,6 +312,242 @@ export async function getScorecardsByInterviewIds(
   } catch (err: unknown) {
     logger.error({ err }, 'Database query failed in getScorecardsByInterviewIds');
     return map;
+  }
+}
+
+function toFeedbackAppealRecord(
+  row: typeof feedbackAppeals.$inferSelect,
+): FeedbackAppealRecord {
+  return {
+    id: row.id,
+    interviewId: row.interviewId,
+    studentId: row.studentId,
+    reason: row.reason,
+    status: row.status,
+    officerNote: row.officerNote ?? null,
+    resolvedByName: row.resolvedByName ?? null,
+    createdAt: row.createdAt.toISOString(),
+    resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+  };
+}
+
+export async function getInterviewFeedbackArtifactsByIds(interviewIds: number[]): Promise<{
+  scorecards: Map<number, InterviewScorecardRecord>;
+  releasedFeedback: Map<number, ReleasedInterviewFeedback>;
+  appeals: Map<number, FeedbackAppealRecord>;
+}> {
+  const scorecards = new Map<number, InterviewScorecardRecord>();
+  const releasedFeedback = new Map<number, ReleasedInterviewFeedback>();
+  const appeals = new Map<number, FeedbackAppealRecord>();
+  if (interviewIds.length === 0) {
+    return { scorecards, releasedFeedback, appeals };
+  }
+  try {
+    const [scRows, appealRows] = await Promise.all([
+      db
+        .select()
+        .from(interviewScorecards)
+        .where(inArray(interviewScorecards.interviewId, interviewIds)),
+      db
+        .select()
+        .from(feedbackAppeals)
+        .where(inArray(feedbackAppeals.interviewId, interviewIds))
+        .orderBy(desc(feedbackAppeals.createdAt)),
+    ]);
+
+    for (const row of scRows) {
+      scorecards.set(row.interviewId, toScorecardRecord(row));
+      if (row.feedbackReleaseStatus === 'released' && row.feedbackReleasedAt) {
+        releasedFeedback.set(row.interviewId, {
+          releasedTags: row.releasedFeedbackTags ?? [],
+          studentVisibleSummary: row.studentVisibleSummary ?? null,
+          releasedAt: row.feedbackReleasedAt.toISOString(),
+        });
+      }
+    }
+
+    for (const row of appealRows) {
+      if (!appeals.has(row.interviewId)) {
+        appeals.set(row.interviewId, toFeedbackAppealRecord(row));
+      }
+    }
+    return { scorecards, releasedFeedback, appeals };
+  } catch (err: unknown) {
+    logger.error({ err }, 'Database query failed in getInterviewFeedbackArtifactsByIds');
+    return { scorecards, releasedFeedback, appeals };
+  }
+}
+
+export async function releaseInterviewFeedbackRecord(params: {
+  interviewId: number;
+  input: ReleaseInterviewFeedbackInput;
+}): Promise<ReleasedInterviewFeedback> {
+  try {
+    const existingRows = await db
+      .select()
+      .from(interviewScorecards)
+      .where(eq(interviewScorecards.interviewId, params.interviewId))
+      .limit(1);
+    if (!existingRows[0]) {
+      throw new BadRequestError(
+        'Submit an interview scorecard before releasing student-visible feedback tags',
+      );
+    }
+
+    const now = new Date();
+    const updatedRows = await db
+      .update(interviewScorecards)
+      .set({
+        releasedFeedbackTags: params.input.releasedTags,
+        studentVisibleSummary: params.input.studentVisibleSummary.trim(),
+        feedbackReleaseStatus: 'released',
+        feedbackReleasedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(interviewScorecards.interviewId, params.interviewId))
+      .returning();
+
+    const row = updatedRows[0];
+    if (!row) {
+      throw new InternalServerError('Failed to release interview feedback');
+    }
+
+    return {
+      releasedTags: row.releasedFeedbackTags ?? [],
+      studentVisibleSummary: row.studentVisibleSummary ?? null,
+      releasedAt: (row.feedbackReleasedAt ?? now).toISOString(),
+    };
+  } catch (err: unknown) {
+    if (err instanceof BadRequestError || err instanceof InternalServerError) throw err;
+    logger.error({ err, interviewId: params.interviewId }, 'Failed in releaseInterviewFeedbackRecord');
+    throw new InternalServerError('Unable to release interview feedback', { cause: err });
+  }
+}
+
+export async function createFeedbackAppealRecord(params: {
+  interviewId: number;
+  studentId: number;
+  input: CreateFeedbackAppealInput;
+}): Promise<FeedbackAppealRecord> {
+  try {
+    const ivRows = await db
+      .select({ id: interviews.id, studentId: interviews.studentId })
+      .from(interviews)
+      .where(eq(interviews.id, params.interviewId))
+      .limit(1);
+    const iv = ivRows[0];
+    if (!iv) {
+      throw new NotFoundError('Interview slot not found');
+    }
+    if (iv.studentId !== params.studentId) {
+      throw new ForbiddenError('Students may only submit appeals for their own interviews');
+    }
+
+    const scRows = await db
+      .select({
+        id: interviewScorecards.id,
+        feedbackReleaseStatus: interviewScorecards.feedbackReleaseStatus,
+      })
+      .from(interviewScorecards)
+      .where(eq(interviewScorecards.interviewId, params.interviewId))
+      .limit(1);
+    if (!scRows[0] || scRows[0].feedbackReleaseStatus !== 'released') {
+      throw new BadRequestError(
+        'Appeals can only be submitted after interview feedback has been released',
+      );
+    }
+
+    const existingAppeal = await db
+      .select({ id: feedbackAppeals.id })
+      .from(feedbackAppeals)
+      .where(
+        and(
+          eq(feedbackAppeals.interviewId, params.interviewId),
+          eq(feedbackAppeals.studentId, params.studentId),
+        ),
+      )
+      .limit(1);
+    if (existingAppeal[0]) {
+      throw new ConflictError('An appeal has already been filed for this interview feedback');
+    }
+
+    const inserted = await db
+      .insert(feedbackAppeals)
+      .values({
+        interviewId: params.interviewId,
+        studentId: params.studentId,
+        reason: params.input.reason.trim(),
+        status: 'pending',
+      })
+      .returning();
+
+    const row = inserted[0];
+    if (!row) {
+      throw new InternalServerError('Failed to create feedback appeal');
+    }
+    return toFeedbackAppealRecord(row);
+  } catch (err: unknown) {
+    if (
+      err instanceof NotFoundError ||
+      err instanceof ForbiddenError ||
+      err instanceof BadRequestError ||
+      err instanceof ConflictError ||
+      err instanceof InternalServerError
+    ) {
+      throw err;
+    }
+    logger.error({ err, interviewId: params.interviewId }, 'Failed in createFeedbackAppealRecord');
+    throw new InternalServerError('Unable to submit feedback appeal', { cause: err });
+  }
+}
+
+export async function resolveFeedbackAppealRecord(params: {
+  appealId: number;
+  officer: UserSummary;
+  input: ResolveFeedbackAppealInput;
+}): Promise<FeedbackAppealRecord> {
+  try {
+    const existingRows = await db
+      .select()
+      .from(feedbackAppeals)
+      .where(eq(feedbackAppeals.id, params.appealId))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      throw new NotFoundError('Feedback appeal record not found');
+    }
+    if (existing.status !== 'pending') {
+      throw new ConflictError('This feedback appeal has already been resolved');
+    }
+
+    const now = new Date();
+    const updatedRows = await db
+      .update(feedbackAppeals)
+      .set({
+        status: params.input.status,
+        officerNote: params.input.officerNote.trim(),
+        resolvedByUserId: params.officer.id,
+        resolvedByName: params.officer.fullName,
+        resolvedAt: now,
+      })
+      .where(eq(feedbackAppeals.id, params.appealId))
+      .returning();
+
+    const row = updatedRows[0];
+    if (!row) {
+      throw new InternalServerError('Failed to update feedback appeal');
+    }
+    return toFeedbackAppealRecord(row);
+  } catch (err: unknown) {
+    if (
+      err instanceof NotFoundError ||
+      err instanceof ConflictError ||
+      err instanceof InternalServerError
+    ) {
+      throw err;
+    }
+    logger.error({ err, appealId: params.appealId }, 'Failed in resolveFeedbackAppealRecord');
+    throw new InternalServerError('Unable to resolve feedback appeal', { cause: err });
   }
 }
 
@@ -987,7 +1235,7 @@ export async function getStudentDocumentAccessContext(
       studentId: student.studentId,
       userId: student.userId,
       department: student.department,
-      employerSharingOptIn: consentRows[0]?.employerSharingOptIn ?? true,
+      employerSharingOptIn: consentRows[0]?.employerSharingOptIn ?? false,
       appliedToCompany,
     };
   } catch (err: unknown) {

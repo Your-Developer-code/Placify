@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CAMPUS_DEPARTMENTS,
   createCandidateInviteSchema,
@@ -51,10 +52,11 @@ import {
 import { PageHeader } from '../components/templates/index.ts';
 
 const SAMPLE_CSV_TEMPLATE = `fullName,email,rollNumber,department,graduationYear,cgpa,activeBacklogs,skills
-Rhea Verma,syn27cse099@example.edu,SYN27CSE099,CSE,2027,8.65,0,TypeScript;PostgreSQL;React;Docker`;
+Rhea Verma,syn27cse099@demo.placify.local,SYN27CSE099,CSE,2027,8.65,0,TypeScript;PostgreSQL;React;Docker`;
 
 export function TalentDirectoryPage() {
   const { user, can } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
   const queryClient = useQueryClient();
@@ -69,6 +71,33 @@ export function TalentDirectoryPage() {
     'all',
   );
   const [selectedCandidate, setSelectedCandidate] = useState<VerifiedStudentDossier | null>(null);
+
+  useEffect(() => {
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+    }
+    const deptParam = searchParams.get('department');
+    if (deptParam !== null) {
+      setDepartment(deptParam);
+    }
+    const eligParam = searchParams.get('eligibility');
+    if (eligParam === 'all' || eligParam === 'unplaced' || eligParam === 'upgrade_eligible') {
+      setEligibilityFilter(eligParam);
+    }
+    const shortlistParam = searchParams.get('shortlisted');
+    if (shortlistParam === '1' || shortlistParam === 'true') {
+      setShortlistedOnly(true);
+    } else if (shortlistParam === '0' || shortlistParam === 'false') {
+      setShortlistedOnly(false);
+    }
+    const verifiedParam = searchParams.get('verified');
+    if (verifiedParam === '1' || verifiedParam === 'true') {
+      setVerifiedOnly(true);
+    } else if (verifiedParam === '0' || verifiedParam === 'false') {
+      setVerifiedOnly(false);
+    }
+  }, [searchParams]);
 
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvText, setCsvText] = useState(SAMPLE_CSV_TEMPLATE);
@@ -396,6 +425,32 @@ export function TalentDirectoryPage() {
               checked={verifiedOnly}
               onChange={setVerifiedOnly}
             />
+            {(search ||
+              department !== 'all' ||
+              minCgpa !== '0' ||
+              !verifiedOnly ||
+              shortlistedOnly ||
+              eligibilityFilter !== 'all') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch('');
+                  setDepartment('all');
+                  setMinCgpa('0');
+                  setVerifiedOnly(true);
+                  setShortlistedOnly(false);
+                  setEligibilityFilter('all');
+                  const next = new URLSearchParams(searchParams);
+                  for (const key of ['search', 'department', 'eligibility', 'shortlisted', 'verified']) {
+                    next.delete(key);
+                  }
+                  setSearchParams(next, { replace: true });
+                }}
+              >
+                Reset Filters
+              </Button>
+            )}
           </div>
         </div>
       </SurfaceCard>
@@ -819,6 +874,51 @@ export function TalentDirectoryPage() {
                 ))
               )}
             </div>
+
+            {selectedCandidate.verifiedPrepSkills &&
+              selectedCandidate.verifiedPrepSkills.length > 0 && (
+                <>
+                  <Divider />
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                        Verified Prep Skills ({selectedCandidate.verifiedPrepSkills.length})
+                      </h3>
+                    </div>
+                    <div className="space-y-2">
+                      {selectedCandidate.verifiedPrepSkills.map((item, idx) => (
+                        <div
+                          key={`${item.skill}-${idx}`}
+                          className="rounded-[var(--radius-md)] border border-[var(--border)] p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--foreground)]">
+                              {item.skill}
+                            </span>
+                            <Badge tone="success" label="Verified Proof" />
+                          </div>
+                          <p className="text-xs text-[var(--muted-foreground)]">
+                            {item.milestoneTitle} · {item.evidenceKind} · Verified{' '}
+                            <span className="font-mono tabular-nums">
+                              {new Date(item.verifiedAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </span>
+                          </p>
+                          {item.verificationNote && (
+                            <p className="text-xs text-[var(--muted-foreground)]">
+                              {item.verificationNote}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
           </div>
         )}
       </SlideOverDrawer>
@@ -976,7 +1076,7 @@ export function TalentDirectoryPage() {
                 title={`Imported ${csvResult.importedCount} student(s) · Skipped ${csvResult.skippedCount}`}
                 description={
                   csvResult.importedCount > 0
-                    ? 'Newly imported student accounts use default initial password Placify@2026.'
+                    ? 'Newly imported student accounts receive auto-generated temporary credentials; share reset instructions or use Dean Password Reset.'
                     : 'Review skipped row errors below.'
                 }
               />

@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   secondary:
     'bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 border border-transparent font-semibold',
   outline:
-    'bg-[var(--glass2)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--border-strong)] hover:-translate-y-0.5 backdrop-blur-md',
+    'bg-[var(--glass2)] text-[var(--foreground)] border border-[var(--border)] hover:border-[var(--border-strong)] hover:-translate-y-0.5',
   ghost:
     'bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)] border border-transparent',
   danger:

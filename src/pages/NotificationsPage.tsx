@@ -8,8 +8,8 @@ import {
   Pin,
   Plus,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ANNOUNCEMENT_PRIORITIES,
   ANNOUNCEMENT_SCOPES,
@@ -26,7 +26,7 @@ import {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import { cn } from '../lib/cn.ts';
-import { ModalDialog, useToast } from '../components/composites/index.ts';
+import { HubTabBar, ModalDialog, useToast } from '../components/composites/index.ts';
 import {
   Alert,
   Button,
@@ -44,12 +44,35 @@ import { PageHeader } from '../components/templates/index.ts';
 export function NotificationsPage() {
   const { user, can } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'announcements' | 'notifications'>('announcements');
+  const activeTab: 'announcements' | 'notifications' =
+    searchParams.get('tab') === 'notifications' ? 'notifications' : 'announcements';
+  const setActiveTab = (nextTab: 'announcements' | 'notifications'): void => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', nextTab);
+    setSearchParams(next, { replace: true });
+  };
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+
+  useEffect(() => {
+    const catParam = searchParams.get('category');
+    if (
+      catParam === 'all' ||
+      (catParam && (NOTIFICATION_CATEGORIES as readonly string[]).includes(catParam))
+    ) {
+      setCategoryFilter(catParam);
+    }
+    const unreadParam = searchParams.get('unread');
+    if (unreadParam === '1' || unreadParam === 'true') {
+      setUnreadOnly(true);
+    } else if (unreadParam === '0' || unreadParam === 'false') {
+      setUnreadOnly(false);
+    }
+  }, [searchParams]);
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -250,41 +273,28 @@ export function NotificationsPage() {
             )}
           </div>
         }
+        tabs={
+          <HubTabBar
+            ariaLabel="Notification center views"
+            activeId={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              {
+                id: 'announcements',
+                label: 'Campus Announcements',
+                icon: <Megaphone className="h-4 w-4" aria-hidden="true" />,
+                count: announcements.length,
+              },
+              {
+                id: 'notifications',
+                label: 'Personal Notifications',
+                icon: <Bell className="h-4 w-4" aria-hidden="true" />,
+                count: unreadCount > 0 ? `${unreadCount} unread` : notifications.length,
+              },
+            ]}
+          />
+        }
       />
-
-      {/* Segmented View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Notification center views" className="seg">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'announcements'}
-            data-active={activeTab === 'announcements'}
-            onClick={() => setActiveTab('announcements')}
-            className="inline-flex min-h-[40px] items-center gap-2"
-          >
-            <Megaphone className="h-4 w-4" aria-hidden="true" />
-            <span>Campus Announcements</span>
-            <span className="font-mono text-xs tabular-nums opacity-75">
-              ({announcements.length})
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'notifications'}
-            data-active={activeTab === 'notifications'}
-            onClick={() => setActiveTab('notifications')}
-            className="inline-flex min-h-[40px] items-center gap-2"
-          >
-            <Bell className="h-4 w-4" aria-hidden="true" />
-            <span>Personal Notifications</span>
-            <span className="font-mono text-xs tabular-nums opacity-75">
-              ({unreadCount > 0 ? `${unreadCount} unread` : notifications.length})
-            </span>
-          </button>
-        </div>
-      </div>
 
       {activeTab === 'announcements' ? (
         announcements.length === 0 ? (

@@ -42,6 +42,19 @@ export interface DriveEligibilityRulesRow {
   requiredSkills: string[];
 }
 
+export interface ApplicationEligibilitySnapshotRow {
+  evaluatedAt: string;
+  cgpa: number;
+  tenthPercentage: number;
+  twelfthPercentage: number;
+  activeBacklogs: number;
+  academicVerificationStatus: string;
+  openDiscrepancyCount: number;
+  minCgpaRequired: number;
+  maxBacklogsAllowed: number;
+  eligible: boolean;
+}
+
 export const userRoleEnum = pgEnum('user_role', ['student', 'staff', 'admin', 'recruiter']);
 export const accountStatusEnum = pgEnum('account_status', [
   'active',
@@ -147,6 +160,11 @@ export const discrepancyStatusEnum = pgEnum('discrepancy_status', [
   'resolved_synced_to_ledger',
   'resolved_officer_override',
   'dismissed',
+]);
+export const feedbackAppealStatusEnum = pgEnum('feedback_appeal_status', [
+  'pending',
+  'resolved_accepted',
+  'resolved_dismissed',
 ]);
 
 export const users = pgTable(
@@ -473,6 +491,7 @@ export const applications = pgTable(
     coverNote: text('cover_note'),
     resumeSnapshot: text('resume_snapshot'),
     staffNotes: text('staff_notes'),
+    eligibilitySnapshot: jsonb('eligibility_snapshot').$type<ApplicationEligibilitySnapshotRow | null>(),
     appliedAt: timestamp('applied_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     deletedAt: timestamp('deleted_at'),
@@ -505,6 +524,7 @@ export const interviews = pgTable(
     locationOrLink: text('location_or_link').notNull(),
     interviewerName: text('interviewer_name').notNull(),
     status: interviewStatusEnum('status').notNull().default('scheduled'),
+    rescheduleCount: integer('reschedule_count').notNull().default(0),
     notes: text('notes'),
     createdByUserId: integer('created_by_user_id').references(() => users.id),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -537,6 +557,9 @@ export const offers = pgTable(
     status: offerStatusEnum('status').notNull().default('pending'),
     ctcBreakdownSnapshot: jsonb('ctc_breakdown_snapshot').$type<DriveCtcBreakdownRow | null>(),
     letterReference: text('letter_reference'),
+    expiresAt: timestamp('expires_at'),
+    extensionCount: integer('extension_count').notNull().default(0),
+    lastExtensionReason: text('last_extension_reason'),
     issuedAt: timestamp('issued_at').defaultNow().notNull(),
     respondedAt: timestamp('responded_at'),
   },
@@ -563,10 +586,40 @@ export const interviewScorecards = pgTable(
     communicationScore: integer('communication_score').notNull(),
     overallRecommendation: scorecardRecommendationEnum('overall_recommendation').notNull(),
     feedbackSummary: text('feedback_summary').notNull(),
+    releasedFeedbackTags: text('released_feedback_tags').array().notNull().default([]),
+    studentVisibleSummary: text('student_visible_summary'),
+    feedbackReleaseStatus: text('feedback_release_status').notNull().default('internal'),
+    feedbackReleasedAt: timestamp('feedback_released_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => [index('interview_scorecards_interview_idx').on(table.interviewId)],
+);
+
+export const feedbackAppeals = pgTable(
+  'feedback_appeals',
+  {
+    id: serial('id').primaryKey(),
+    interviewId: integer('interview_id')
+      .references(() => interviews.id, { onDelete: 'cascade' })
+      .notNull()
+      .unique(),
+    studentId: integer('student_id')
+      .references(() => students.id, { onDelete: 'cascade' })
+      .notNull(),
+    reason: text('reason').notNull(),
+    status: feedbackAppealStatusEnum('status').notNull().default('pending'),
+    officerNote: text('officer_note'),
+    resolvedByUserId: integer('resolved_by_user_id').references(() => users.id),
+    resolvedByName: text('resolved_by_name'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('feedback_appeals_student_idx').on(table.studentId),
+    index('feedback_appeals_status_idx').on(table.status),
+  ],
 );
 
 export const candidateShortlists = pgTable(
@@ -699,10 +752,11 @@ export const privacyConsents = pgTable('privacy_consents', {
     .references(() => users.id)
     .notNull()
     .unique(),
-  analyticsOptIn: boolean('analytics_opt_in').notNull().default(true),
-  employerSharingOptIn: boolean('employer_sharing_opt_in').notNull().default(true),
-  communicationsOptIn: boolean('communications_opt_in').notNull().default(true),
-  policyVersion: text('policy_version').notNull().default('2026.1'),
+  analyticsOptIn: boolean('analytics_opt_in').notNull().default(false),
+  employerSharingOptIn: boolean('employer_sharing_opt_in').notNull().default(false),
+  communicationsOptIn: boolean('communications_opt_in').notNull().default(false),
+  aiProcessingOptIn: boolean('ai_processing_opt_in').notNull().default(false),
+  policyVersion: text('policy_version').notNull().default('2027.1'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
 
@@ -823,6 +877,8 @@ export const platformSettings = pgTable('platform_settings', {
   enableStudentSelfSignup: boolean('enable_student_self_signup').notNull().default(true),
   enableRecruiterInvites: boolean('enable_recruiter_invites').notNull().default(true),
   maintenanceBanner: text('maintenance_banner'),
+  interviewRescheduleCutoffHours: integer('interview_reschedule_cutoff_hours').notNull().default(24),
+  offerValidityDays: integer('offer_validity_days').notNull().default(7),
   updatedByUserId: integer('updated_by_user_id').references(() => users.id),
   updatedByName: text('updated_by_name'),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -1052,3 +1108,5 @@ export const offersRelations = relations(offers, ({ one }) => ({
     references: [students.id],
   }),
 }));
+
+export * from './roadmap-schema.ts';

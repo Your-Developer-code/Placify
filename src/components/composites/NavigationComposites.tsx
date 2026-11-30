@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Check } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/cn.ts';
 
@@ -115,6 +115,105 @@ export function TimelineFeed({ events }: { events: readonly TimelineEvent[] }) {
   );
 }
 
+export interface HubTabOption<T extends string = string> {
+  id: T;
+  label: string;
+  icon?: ReactNode;
+  count?: number | string;
+  disabled?: boolean;
+}
+
+export interface HubTabBarProps<T extends string = string> {
+  tabs: readonly HubTabOption<T>[];
+  activeId: T;
+  onChange: (id: T) => void;
+  ariaLabel: string;
+  size?: 'md' | 'sm';
+  rightSlot?: ReactNode;
+  className?: string;
+}
+
+export function HubTabBar<T extends string = string>({
+  tabs,
+  activeId,
+  onChange,
+  ariaLabel,
+  size = 'md',
+  rightSlot,
+  className,
+}: HubTabBarProps<T>) {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const baseId = useId();
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const enabledIndices = tabs
+      .map((tab, idx) => (!tab.disabled ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (enabledIndices.length <= 1) return;
+
+    const currentPos = enabledIndices.indexOf(index);
+    let nextIdx: number | undefined;
+    if (event.key === 'ArrowRight') {
+      nextIdx = enabledIndices[(currentPos + 1) % enabledIndices.length];
+    } else if (event.key === 'ArrowLeft') {
+      nextIdx = enabledIndices[(currentPos - 1 + enabledIndices.length) % enabledIndices.length];
+    } else if (event.key === 'Home') {
+      nextIdx = enabledIndices[0];
+    } else if (event.key === 'End') {
+      nextIdx = enabledIndices[enabledIndices.length - 1];
+    }
+
+    if (nextIdx !== undefined) {
+      event.preventDefault();
+      const targetTab = tabs[nextIdx];
+      if (targetTab) {
+        onChange(targetTab.id);
+        tabRefs.current[nextIdx]?.focus();
+      }
+    }
+  };
+
+  return (
+    <div className={cn('flex flex-wrap items-center justify-between gap-3', className)}>
+      <div
+        role="tablist"
+        aria-label={ariaLabel}
+        className={cn('seg', size === 'sm' && 'seg-sm')}
+      >
+        {tabs.map((tab, index) => {
+          const isSelected = tab.id === activeId;
+          return (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`${baseId}-tab-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              data-active={isSelected}
+              tabIndex={isSelected ? 0 : -1}
+              disabled={tab.disabled}
+              onClick={() => onChange(tab.id)}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+            >
+              {tab.icon}
+              <span className="whitespace-nowrap">{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className="font-mono text-xs tabular-nums opacity-80">
+                  ({tab.count})
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {rightSlot && <div className="shrink-0">{rightSlot}</div>}
+    </div>
+  );
+}
+
 export interface TabDefinition {
   id: string;
   label: string;
@@ -133,36 +232,12 @@ export function Tabs({
 
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label="Content sections"
-        className="seg max-w-full overflow-x-auto"
-      >
-        {tabs.map((tab) => {
-          const isSelected = tab.id === activeId;
-          return (
-            <button
-              key={tab.id}
-              id={`${baseId}-tab-${tab.id}`}
-              role="tab"
-              type="button"
-              aria-selected={isSelected}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              onClick={() => setActiveId(tab.id)}
-              className={cn(
-                isSelected && 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold',
-              )}
-              style={
-                isSelected
-                  ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                  : undefined
-              }
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+      <HubTabBar
+        tabs={tabs.map((t) => ({ id: t.id, label: t.label }))}
+        activeId={activeId}
+        onChange={setActiveId}
+        ariaLabel="Content sections"
+      />
       {tabs.map((tab) => (
         <div
           key={tab.id}

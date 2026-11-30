@@ -1,6 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckSquare, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight, CheckSquare, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { cn } from '../../lib/cn.ts';
 import { useCountUp, usePointerTilt } from '../../lib/motion.ts';
 import { Button, EmptyState, Skeleton } from '../primitives/index.ts';
@@ -20,9 +21,10 @@ export function SearchInput({
   label = 'Search',
   className,
 }: SearchInputProps) {
+  const inputId = useId();
   return (
     <div className={cn('relative flex-1 min-w-[200px]', className)}>
-      <label className="sr-only" htmlFor="cf-search-input">
+      <label className="sr-only" htmlFor={inputId}>
         {label}
       </label>
       <Search
@@ -30,7 +32,7 @@ export function SearchInput({
         className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]"
       />
       <input
-        id="cf-search-input"
+        id={inputId}
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -563,6 +565,8 @@ export interface KpiMetricTileProps {
   className?: string;
   staggerMs?: number;
   tilt?: boolean;
+  to?: string;
+  onClick?: () => void;
 }
 
 function KpiDisplayValue({ value }: { value: string | number }) {
@@ -588,17 +592,57 @@ function KpiDisplayValue({ value }: { value: string | number }) {
   );
 }
 
-export function KpiMetricTile({
+function KpiMetricTileBase({
   label,
   value,
   context,
   icon,
   className,
   staggerMs = 0,
-  tilt = true,
-}: KpiMetricTileProps) {
+  tilt = false,
+  onActivate,
+}: Omit<KpiMetricTileProps, 'to' | 'onClick'> & { onActivate?: () => void }) {
   const { ref, onPointerMove, onPointerLeave, isTiltActive } = usePointerTilt<HTMLDivElement>(tilt);
   const style: CSSProperties = { '--d': `${staggerMs}ms` } as CSSProperties;
+
+  const body = (
+    <>
+      <i className="kpi-orb" aria-hidden="true" />
+      <div className="relative flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--muted-foreground)]">{label}</span>
+        <span className="inline-flex items-center gap-1.5 text-[var(--primary)]">
+          {icon}
+          {onActivate && (
+            <ArrowUpRight
+              aria-hidden="true"
+              className="h-3.5 w-3.5 opacity-45 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+            />
+          )}
+        </span>
+      </div>
+      <div className="relative font-mono text-3xl font-bold tracking-tight tabular-nums text-[var(--foreground)]">
+        <KpiDisplayValue value={value} />
+      </div>
+      <p className="relative text-xs text-[var(--muted-foreground)]">{context}</p>
+    </>
+  );
+
+  if (onActivate) {
+    return (
+      <button
+        type="button"
+        onClick={onActivate}
+        aria-label={`${label}: ${value}. ${context}`}
+        style={style}
+        className={cn(
+          'group glass-card rise flex w-full flex-col justify-between gap-2 p-5 text-left cursor-pointer transition-colors hover:border-[var(--primary)]/50 hover:bg-[var(--surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2',
+          className,
+        )}
+      >
+        {body}
+      </button>
+    );
+  }
 
   return (
     <div
@@ -612,17 +656,38 @@ export function KpiMetricTile({
         className,
       )}
     >
-      <i className="kpi-orb" aria-hidden="true" />
-      <div className="relative flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[var(--muted-foreground)]">{label}</span>
-        {icon && <span className="text-[var(--primary)]">{icon}</span>}
-      </div>
-      <div className="relative font-mono text-3xl font-bold tracking-tight tabular-nums text-[var(--foreground)]">
-        <KpiDisplayValue value={value} />
-      </div>
-      <p className="relative text-xs text-[var(--muted-foreground)]">{context}</p>
+      {body}
     </div>
   );
+}
+
+function RouterKpiMetricTile({
+  to,
+  onClick,
+  ...rest
+}: KpiMetricTileProps & { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <KpiMetricTileBase
+      {...rest}
+      onActivate={() => {
+        onClick?.();
+        navigate(to);
+      }}
+    />
+  );
+}
+
+export function KpiMetricTile({
+  to,
+  onClick,
+  ...rest
+}: KpiMetricTileProps) {
+  const inRouter = useInRouterContext();
+  if (to && inRouter) {
+    return <RouterKpiMetricTile {...rest} to={to} onClick={onClick} />;
+  }
+  return <KpiMetricTileBase {...rest} onActivate={onClick} />;
 }
 
 export interface FloatingSelectionDockProps {

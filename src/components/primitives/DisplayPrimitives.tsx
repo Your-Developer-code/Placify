@@ -243,7 +243,7 @@ export function Alert({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--radius-lg)] border px-4 py-3 text-sm backdrop-blur-md',
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--radius-lg)] border px-4 py-3 text-sm',
         BADGE_CLASSES[tone],
         className,
       )}

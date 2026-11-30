@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   createStudentWaiverSchema,
   updatePlacementPolicySchema,
@@ -50,6 +51,8 @@ import { PageHeader } from '../components/templates/index.ts';
 
 export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { can } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
@@ -60,6 +63,7 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
     enabled: can('policy:manage'),
   });
 
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
   const [formState, setFormState] = useState({
     standardMaxInr: '999999',
     dreamMinInr: '1000000',
@@ -80,6 +84,22 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
   const [waiverError, setWaiverError] = useState<string | null>(null);
 
   const [revokeTarget, setRevokeTarget] = useState<StudentPolicyWaiverRecord | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('open') === 'edit') {
+      setPolicyError(null);
+      setPolicyModalOpen(true);
+    }
+  }, [searchParams]);
+
+  const closePolicyModal = (): void => {
+    setPolicyModalOpen(false);
+    if (searchParams.get('open') === 'edit') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   useEffect(() => {
     const policy = overviewQuery.data?.policy;
@@ -115,6 +135,7 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
       }),
     onSuccess: async () => {
       setPolicyError(null);
+      closePolicyModal();
       await invalidatePolicyDependentQueries();
       announce('Campus placement policy updated');
       pushToast({
@@ -372,6 +393,7 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
           value={impactStats.unplacedCount}
           context={`Of ${impactStats.totalStudents} eligible students`}
           icon={<Users className="h-4 w-4" aria-hidden="true" />}
+          to="/talent?eligibility=unplaced"
         />
         <KpiMetricTile
           tilt
@@ -380,6 +402,7 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
           value={`${impactStats.standardPlacedCount} / ${impactStats.dreamPlacedCount} / ${impactStats.superDreamPlacedCount}`}
           context="Standard / Dream / Super-Dream accepted"
           icon={<Layers className="h-4 w-4" aria-hidden="true" />}
+          to="/roster?tab=offers&status=accepted"
         />
         <KpiMetricTile
           tilt
@@ -388,6 +411,7 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
           value={impactStats.upgradeEligibleCount}
           context="Placed students eligible for higher tiers"
           icon={<Award className="h-4 w-4" aria-hidden="true" />}
+          to="/talent?eligibility=upgrade_eligible"
         />
         <KpiMetricTile
           tilt
@@ -396,178 +420,166 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
           value={impactStats.applicationCappedCount}
           context={`${impactStats.activeWaiversCount} active student waiver(s)`}
           icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
+          onClick={handleOpenGrantModal}
         />
       </div>
 
-      {/* Policy Configuration Editor */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <SurfaceCard staggerMs={60} className="xl:col-span-8 space-y-5">
+      {/* Active Policy Summary + Live Impact Preview */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        <SurfaceCard staggerMs={60} className="lg:col-span-7 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                <Heading level={2}>Tier Cutoffs & Application Rules</Heading>
+                <Heading level={2}>Active Campus Policy Rules</Heading>
               </div>
               <Text muted size="xs" className="mt-1">
                 Last updated by {policy.updatedByName ?? 'Training & Placement Cell'} on{' '}
                 {format(new Date(policy.updatedAt), 'dd MMM yyyy · HH:mm')}
               </Text>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <CompensationTierBadge tier="standard" />
-              <CompensationTierBadge tier="dream" />
-              <CompensationTierBadge tier="super_dream" />
-            </div>
-          </div>
-
-          {policyError && <Alert tone="error" title="Policy Validation Error" description={policyError} />}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
-              label="Standard Tier Max CTC (INR)"
-              type="number"
-              min="100000"
-              value={formState.standardMaxInr}
-              onChange={(e) => setFormState((p) => ({ ...p, standardMaxInr: e.target.value }))}
-              hint={
-                standardMaxDisplay > 0 ? `Up to ${formatLpa(standardMaxDisplay)}` : 'Enter INR CTC'
-              }
-            />
-            <Input
-              label="Dream Tier Min CTC (INR)"
-              type="number"
-              min="200000"
-              value={formState.dreamMinInr}
-              onChange={(e) => setFormState((p) => ({ ...p, dreamMinInr: e.target.value }))}
-              hint={dreamMinDisplay > 0 ? `Starts at ${formatLpa(dreamMinDisplay)}` : 'Enter INR CTC'}
-            />
-            <Input
-              label="Super-Dream Min CTC (INR)"
-              type="number"
-              min="500000"
-              value={formState.superDreamMinInr}
-              onChange={(e) => setFormState((p) => ({ ...p, superDreamMinInr: e.target.value }))}
-              hint={
-                superDreamMinDisplay > 0
-                  ? `Starts at ${formatLpa(superDreamMinDisplay)}`
-                  : 'Enter INR CTC'
-              }
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Max Concurrent Active Applications"
-              type="number"
-              min="1"
-              max="25"
-              value={formState.maxActiveApplications}
-              onChange={(e) =>
-                setFormState((p) => ({ ...p, maxActiveApplications: e.target.value }))
-              }
-              hint="Excludes rejected and withdrawn submissions"
-            />
-            <Input
-              label="Upgrade CTC Multiplier"
-              type="number"
-              step="0.05"
-              min="1.0"
-              max="3.0"
-              value={formState.upgradeMultiplier}
-              onChange={(e) => setFormState((p) => ({ ...p, upgradeMultiplier: e.target.value }))}
-              hint="e.g., 1.40 requires +40% CTC jump over accepted offer"
-            />
-          </div>
-
-          <Divider />
-
-          <div className="divide-y divide-[var(--border)]">
-            <div className="py-2.5">
-              <Switch
-                label="Allow Standard -> Dream / Super-Dream Upgrades"
-                description="Students who accept a Standard offer may continue applying to Dream or Super-Dream drives meeting the CTC multiplier."
-                checked={formState.allowDreamUpgradeFromStandard}
-                onChange={(checked) =>
-                  setFormState((p) => ({ ...p, allowDreamUpgradeFromStandard: checked }))
-                }
-              />
-            </div>
-            <div className="py-2.5">
-              <Switch
-                label="Allow Dream -> Super-Dream Upgrades"
-                description="Students holding a Dream offer remain eligible solely for Super-Dream drives that satisfy the upgrade floor."
-                checked={formState.allowSuperDreamUpgradeFromDream}
-                onChange={(checked) =>
-                  setFormState((p) => ({ ...p, allowSuperDreamUpgradeFromDream: checked }))
-                }
-              />
-            </div>
-            <div className="py-2.5">
-              <Switch
-                label="Lock Campus Applications After Super-Dream Acceptance"
-                description="Automatically closes further drive applications once a student accepts a Super-Dream offer (unless waived)."
-                checked={formState.lockOnSuperDream}
-                onChange={(checked) => setFormState((p) => ({ ...p, lockOnSuperDream: checked }))}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 border-t border-[var(--border)] pt-4">
             <Button
-              variant="primary"
-              isLoading={updatePolicyMutation.isPending}
-              leftIcon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
-              onClick={handleSavePolicy}
+              variant="outline"
+              size="sm"
+              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => {
+                setPolicyError(null);
+                setPolicyModalOpen(true);
+              }}
             >
-              Publish Policy Rules
+              Edit Policy Rules
             </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 space-y-1">
+              <CompensationTierBadge tier="standard" />
+              <p className="font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
+                Up to {formatLpa(policy.standardMaxInr)}
+              </p>
+              <p className="text-[11px] text-[var(--muted-foreground)]">Base entry tier</p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 space-y-1">
+              <CompensationTierBadge tier="dream" />
+              <p className="font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
+                {formatLpa(policy.dreamMinInr)}+
+              </p>
+              <p className="text-[11px] text-[var(--muted-foreground)]">Mid-tier upgrade floor</p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 space-y-1">
+              <CompensationTierBadge tier="super_dream" />
+              <p className="font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
+                {formatLpa(policy.superDreamMinInr)}+
+              </p>
+              <p className="text-[11px] text-[var(--muted-foreground)]">Apex tier boundary</p>
+            </div>
+          </div>
+
+          <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--muted-foreground)]">Max Concurrent Active Applications</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                {policy.maxActiveApplications} active slots
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--muted-foreground)]">Upgrade CTC Multiplier</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                {policy.upgradeMultiplier.toFixed(2)}x accepted CTC
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--muted-foreground)]">Standard → Dream / Super-Dream</span>
+              <Badge
+                tone={policy.allowDreamUpgradeFromStandard ? 'success' : 'neutral'}
+                label={policy.allowDreamUpgradeFromStandard ? 'Allowed' : 'Locked'}
+              />
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--muted-foreground)]">Dream → Super-Dream</span>
+              <Badge
+                tone={policy.allowSuperDreamUpgradeFromDream ? 'success' : 'neutral'}
+                label={policy.allowSuperDreamUpgradeFromDream ? 'Allowed' : 'Locked'}
+              />
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--muted-foreground)]">Lock After Super-Dream Acceptance</span>
+              <Badge
+                tone={policy.lockOnSuperDream ? 'info' : 'neutral'}
+                label={policy.lockOnSuperDream ? 'Enforced' : 'Open'}
+              />
+            </div>
           </div>
         </SurfaceCard>
 
         {/* Live Cohort Impact Summary Card */}
-        <SurfaceCard staggerMs={90} className="xl:col-span-4 space-y-4">
+        <SurfaceCard staggerMs={90} className="lg:col-span-5 space-y-4">
           <Heading level={3}>Policy Impact Preview</Heading>
           <Text muted size="xs">
-            Real-time breakdown of how current tier boundaries and cap rules apply across the graduating cohort.
+            Select any bucket below to inspect affected students or accepted offers directly.
           </Text>
 
           <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/talent?eligibility=unplaced')}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">Unplaced (Full Access)</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
                 {impactStats.unplacedCount}
               </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/roster?tab=offers&status=accepted&tier=standard')}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">Standard Offer Accepted</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
                 {impactStats.standardPlacedCount}
               </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/roster?tab=offers&status=accepted&tier=dream')}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">Dream Offer Accepted</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
                 {impactStats.dreamPlacedCount}
               </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/roster?tab=offers&status=accepted&tier=super_dream')}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">Super-Dream Accepted</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
                 {impactStats.superDreamPlacedCount}
               </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/talent?eligibility=upgrade_eligible')}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">Eligible for Upgrade</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
                 {impactStats.upgradeEligibleCount}
               </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenGrantModal}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-muted)]"
+            >
               <span className="text-[var(--muted-foreground)]">At Application Slot Cap</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--warning)]">
                 {impactStats.applicationCappedCount}
               </span>
-            </div>
+            </button>
           </div>
 
           <Alert
@@ -663,6 +675,124 @@ export function PolicyStudioPage({ embedded = false }: { embedded?: boolean } = 
             placeholder="Example: Approved internship-to-FTE conversion waitlisted; +2 extra slots granted by Dean."
             error={waiverError ?? undefined}
           />
+        </div>
+      </ModalDialog>
+
+      {/* Edit Campus Policy Rules Modal */}
+      <ModalDialog
+        isOpen={policyModalOpen}
+        onClose={closePolicyModal}
+        title="Edit Tier Cutoffs & Application Rules"
+        description="Configure Standard, Dream, and Super-Dream CTC thresholds, active slot limits, and upgrade rules."
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={closePolicyModal}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={updatePolicyMutation.isPending}
+              leftIcon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+              onClick={handleSavePolicy}
+            >
+              Publish Policy Rules
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {policyError && <Alert tone="error" title="Policy Validation Error" description={policyError} />}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Input
+              label="Standard Tier Max CTC (INR)"
+              type="number"
+              min="100000"
+              value={formState.standardMaxInr}
+              onChange={(e) => setFormState((p) => ({ ...p, standardMaxInr: e.target.value }))}
+              hint={
+                standardMaxDisplay > 0 ? `Up to ${formatLpa(standardMaxDisplay)}` : 'Enter INR CTC'
+              }
+            />
+            <Input
+              label="Dream Tier Min CTC (INR)"
+              type="number"
+              min="200000"
+              value={formState.dreamMinInr}
+              onChange={(e) => setFormState((p) => ({ ...p, dreamMinInr: e.target.value }))}
+              hint={dreamMinDisplay > 0 ? `Starts at ${formatLpa(dreamMinDisplay)}` : 'Enter INR CTC'}
+            />
+            <Input
+              label="Super-Dream Min CTC (INR)"
+              type="number"
+              min="500000"
+              value={formState.superDreamMinInr}
+              onChange={(e) => setFormState((p) => ({ ...p, superDreamMinInr: e.target.value }))}
+              hint={
+                superDreamMinDisplay > 0
+                  ? `Starts at ${formatLpa(superDreamMinDisplay)}`
+                  : 'Enter INR CTC'
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Max Concurrent Active Applications"
+              type="number"
+              min="1"
+              max="25"
+              value={formState.maxActiveApplications}
+              onChange={(e) =>
+                setFormState((p) => ({ ...p, maxActiveApplications: e.target.value }))
+              }
+              hint="Excludes rejected and withdrawn submissions"
+            />
+            <Input
+              label="Upgrade CTC Multiplier"
+              type="number"
+              step="0.05"
+              min="1.0"
+              max="3.0"
+              value={formState.upgradeMultiplier}
+              onChange={(e) => setFormState((p) => ({ ...p, upgradeMultiplier: e.target.value }))}
+              hint="e.g., 1.40 requires +40% CTC jump over accepted offer"
+            />
+          </div>
+
+          <Divider />
+
+          <div className="divide-y divide-[var(--border)]">
+            <div className="py-2.5">
+              <Switch
+                label="Allow Standard -> Dream / Super-Dream Upgrades"
+                description="Students who accept a Standard offer may continue applying to Dream or Super-Dream drives meeting the CTC multiplier."
+                checked={formState.allowDreamUpgradeFromStandard}
+                onChange={(checked) =>
+                  setFormState((p) => ({ ...p, allowDreamUpgradeFromStandard: checked }))
+                }
+              />
+            </div>
+            <div className="py-2.5">
+              <Switch
+                label="Allow Dream -> Super-Dream Upgrades"
+                description="Students holding a Dream offer remain eligible solely for Super-Dream drives that satisfy the upgrade floor."
+                checked={formState.allowSuperDreamUpgradeFromDream}
+                onChange={(checked) =>
+                  setFormState((p) => ({ ...p, allowSuperDreamUpgradeFromDream: checked }))
+                }
+              />
+            </div>
+            <div className="py-2.5">
+              <Switch
+                label="Lock Campus Applications After Super-Dream Acceptance"
+                description="Automatically closes further drive applications once a student accepts a Super-Dream offer (unless waived)."
+                checked={formState.lockOnSuperDream}
+                onChange={(checked) => setFormState((p) => ({ ...p, lockOnSuperDream: checked }))}
+              />
+            </div>
+          </div>
         </div>
       </ModalDialog>
 

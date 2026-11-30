@@ -3,6 +3,7 @@ import type {
   AdminPolicyOverviewResponse,
   AdminUserRecord,
   AnnouncementRecord,
+  ApplicationEligibilitySnapshot,
   ApplicationListQuery,
   ApplicationRecord,
   AuditLogListQuery,
@@ -26,6 +27,7 @@ import type {
   CreateCompanyOutreachInput,
   CreateDeletionRequestInput,
   CreateDriveInput,
+  CreateFeedbackAppealInput,
   CreateInterviewExperienceInput,
   CreateInterviewInput,
   CreateInterviewScorecardInput,
@@ -39,6 +41,8 @@ import type {
   DeletionRequestRecord,
   DocumentType,
   DriveDossier,
+  ExtendOfferValidityInput,
+  FeedbackAppealRecord,
   InterviewExperienceRecord,
   InterviewRecord,
   InterviewScorecardRecord,
@@ -54,6 +58,9 @@ import type {
   PlatformStudioOverviewResponse,
   PrivacyConsent,
   RecruiterDashboardSummary,
+  ReleasedInterviewFeedback,
+  ReleaseInterviewFeedbackInput,
+  ResolveFeedbackAppealInput,
   RespondCandidateInviteInput,
   StaffDashboardSummary,
   StudentAcademicClaimRecord,
@@ -84,7 +91,11 @@ import type {
   VerifiedStudentDossier,
   VerifyPortfolioItemInput,
 } from '../../contracts/index.ts';
-import { hasPermission, isDepartmentCoordinator } from '../../contracts/enums.ts';
+import {
+  hasPermission,
+  isDepartmentCoordinator,
+  type ApplicationStatus,
+} from '../../contracts/enums.ts';
 import {
   computeOfferUpgradeDelta,
   computeStudentPolicySnapshot,
@@ -107,6 +118,7 @@ import { broadcastDriveEvent } from '../realtime/drive-events.ts';
 import {
   createAnnouncementWithNotifications,
   createCandidateInviteRecord,
+  createFeedbackAppealRecord,
   deleteStudentDocumentRecord,
   findInterviewConflicts,
   getStudentDocumentAccessContext,
@@ -116,6 +128,8 @@ import {
   listRecruiterShortlists,
   listVisibleAnnouncements,
   notifyAdminsPendingAccount,
+  releaseInterviewFeedbackRecord,
+  resolveFeedbackAppealRecord,
   respondCandidateInviteRecord,
   toggleRecruiterShortlistRecord,
   updateUserGovernanceRecord,
@@ -152,6 +166,7 @@ import {
   deleteStudentAchievementRecord,
   deleteStudentProjectRecord,
   exportPlacementRosterCsvData,
+  extendOfferValidityRecord,
   findActiveApplicationForStudentDrive,
   findDriveById,
   findRecruiterProfileByUserId,
@@ -169,6 +184,7 @@ import {
   getStudentDashboardData,
   getStudentPortfolioByStudentId,
   getStudentProfileByUserId,
+  getVerificationItemMeta,
   insertApplication,
   insertOffer,
   listApplications,
@@ -318,21 +334,14 @@ export async function verifyPortfolioItemService(params: {
   | StudentAcademicClaimRecord
 > {
   const deptScope = resolveStaffDepartmentScope(params.verifier);
-  if (deptScope) {
-    const scopedQueue = await listVerificationQueue(deptScope);
-    const inScope =
-      params.itemType === 'project'
-        ? scopedQueue.projects.some((p) => p.id === params.itemId)
-        : params.itemType === 'achievement'
-          ? scopedQueue.achievements.some((a) => a.id === params.itemId)
-          : params.itemType === 'document'
-            ? scopedQueue.documents.some((d) => d.id === params.itemId)
-            : scopedQueue.academicClaims.some((c) => c.studentId === params.itemId);
-    if (!inScope) {
-      throw new ForbiddenError(
-        `Department faculty access is restricted to ${deptScope} submissions`,
-      );
-    }
+  const meta = await getVerificationItemMeta(params.itemType, params.itemId);
+  if (!meta) {
+    throw new NotFoundError(`Verification ${params.itemType} record not found`);
+  }
+  if (deptScope && meta.studentDepartment !== deptScope) {
+    throw new ForbiddenError(
+      `Department faculty access is restricted to ${deptScope} submissions`,
+    );
   }
 
   const result = await verifyPortfolioItemRecord({
@@ -651,6 +660,19 @@ export async function getApplicationDetailService(
   return app;
 }
 
+const ALLOWED_APPLICATION_TRANSITIONS: Readonly<
+  Record<ApplicationStatus, readonly ApplicationStatus[]>
+> = {
+  submitted: ['under_review', 'shortlisted', 'interviewing', 'offer_extended', 'rejected', 'withdrawn'],
+  under_review: ['shortlisted', 'interviewing', 'offer_extended', 'rejected', 'withdrawn'],
+  shortlisted: ['interviewing', 'offer_extended', 'rejected', 'withdrawn'],
+  interviewing: ['offer_extended', 'rejected', 'withdrawn'],
+  offer_extended: ['accepted', 'rejected', 'withdrawn'],
+  accepted: [],
+  rejected: [],
+  withdrawn: [],
+};
+
 export async function submitApplicationService(
   user: UserSummary,
   input: CreateApplicationInput,
@@ -665,6 +687,11 @@ export async function submitApplicationService(
   }
   if (!profile.isEligible) {
     throw new ForbiddenError('Your account is currently marked ineligible for campus drives');
+  }
+  if (profile.academicVerificationStatus === 'needs_revision') {
+    throw new BadRequestError(
+      'Placement applications are paused because your academic verification requires revision. Resolve faculty feedback in My Dossier (/profile) before applying.',
+    );
   }
   if ((profile.openDiscrepancyCount ?? 0) > 0) {
     throw new BadRequestError(
@@ -720,7 +747,20 @@ export async function submitApplicationService(
     throw new ConflictError('You have already submitted an active application to this drive');
   }
 
-  const created = await insertApplication(profile.id, input, profile.resumeUrl);
+  const eligibilitySnapshot: ApplicationEligibilitySnapshot = {
+    evaluatedAt: new Date().toISOString(),
+    cgpa: profile.cgpa,
+    tenthPercentage: profile.tenthPercentage ?? 85,
+    twelfthPercentage: profile.twelfthPercentage ?? 84,
+    activeBacklogs: profile.activeBacklogs,
+    academicVerificationStatus: profile.academicVerificationStatus ?? 'pending',
+    openDiscrepancyCount: profile.openDiscrepancyCount ?? 0,
+    minCgpaRequired: drive.eligibilityRules?.minCgpa ?? drive.minCgpa,
+    maxBacklogsAllowed: drive.eligibilityRules?.maxBacklogs ?? 0,
+    eligible: evaluation.eligible,
+  };
+
+  const created = await insertApplication(profile.id, input, profile.resumeUrl, eligibilitySnapshot);
 
   await createNotificationRecord({
     userId: user.id,
@@ -761,6 +801,14 @@ export async function updateApplicationStatusService(
   }
   if (existing.status === 'withdrawn') {
     throw new BadRequestError('Withdrawn applications cannot transition to a new stage');
+  }
+  if (existing.status !== input.status) {
+    const allowedNext = ALLOWED_APPLICATION_TRANSITIONS[existing.status] ?? [];
+    if (!allowedNext.includes(input.status)) {
+      throw new BadRequestError(
+        `Invalid application stage transition from "${existing.status}" to "${input.status}"`,
+      );
+    }
   }
 
   const updated = await updateApplicationStatusRecord(
@@ -810,6 +858,14 @@ export async function withdrawApplicationService(
   }
 
   await softDeleteApplicationRecord(applicationId);
+
+  await recordAuditLog({
+    actor: user,
+    action: 'APPLICATION_WITHDRAWN',
+    entityType: 'application',
+    entityId: applicationId,
+    summary: `Withdrew application #${applicationId} (${existing.studentName} — ${existing.companyName} ${existing.roleTitle}).`,
+  });
 }
 
 export async function listInterviewsService(
@@ -818,14 +874,26 @@ export async function listInterviewsService(
 ): Promise<InterviewRecord[]> {
   if (user.role === 'student') {
     const profile = await getStudentProfileService(user);
-    return listInterviews({ restrictStudentId: profile.id, applicationId });
+    return listInterviews({
+      restrictStudentId: profile.id,
+      applicationId,
+      hideScorecard: true,
+    });
   }
   if (user.role === 'recruiter') {
     const companyScope = await resolveRecruiterCompanyScope(user);
-    return listInterviews({ restrictCompanyName: companyScope, applicationId });
+    return listInterviews({
+      restrictCompanyName: companyScope,
+      applicationId,
+      hideScorecard: false,
+    });
   }
   const deptScope = resolveStaffDepartmentScope(user);
-  return listInterviews({ departmentScope: deptScope, applicationId });
+  return listInterviews({
+    departmentScope: deptScope,
+    applicationId,
+    hideScorecard: false,
+  });
 }
 
 export async function createInterviewService(
@@ -917,9 +985,15 @@ export async function updateInterviewStatusService(
   interviewId: number,
   input: UpdateInterviewStatusInput,
 ): Promise<InterviewRecord> {
-  const existing = await getInterviewById(interviewId);
+  const existing = await getInterviewById(interviewId, {
+    hideScorecard: user.role === 'student',
+  });
   if (!existing) {
     throw new NotFoundError('Interview slot not found');
+  }
+
+  if (existing.status === 'completed' || existing.status === 'cancelled') {
+    throw new BadRequestError('Completed or cancelled interviews cannot be modified');
   }
 
   if (user.role === 'student') {
@@ -938,6 +1012,22 @@ export async function updateInterviewStatusService(
       input.interviewerName !== undefined
     ) {
       throw new ForbiddenError('Students cannot directly modify slot timing or panel details');
+    }
+    if (input.status === 'reschedule_requested') {
+      if ((existing.rescheduleCount ?? 0) >= 1) {
+        throw new BadRequestError(
+          'Reschedule request limit (1 per interview round) has already been used',
+        );
+      }
+      const settings = await getPlatformSettingsRecord();
+      const cutoffHours = settings.interviewRescheduleCutoffHours ?? 24;
+      const hoursUntilSlot =
+        (new Date(existing.scheduledAt).getTime() - Date.now()) / 3_600_000;
+      if (hoursUntilSlot < cutoffHours) {
+        throw new BadRequestError(
+          `Reschedule requests must be submitted at least ${cutoffHours} hours before the scheduled slot`,
+        );
+      }
     }
   } else if (user.role === 'recruiter') {
     const companyScope = await resolveRecruiterCompanyScope(user);
@@ -983,7 +1073,10 @@ export async function updateInterviewStatusService(
     }
   }
 
-  const updated = await updateInterviewStatusRecord(interviewId, input);
+  const updated = await updateInterviewStatusRecord(interviewId, input, {
+    incrementRescheduleCount: user.role === 'student' && input.status === 'reschedule_requested',
+    hideScorecard: user.role === 'student',
+  });
 
   if (user.role !== 'student') {
     const studentUserId = await findStudentUserId(existing.studentId);
@@ -1057,9 +1150,23 @@ export async function issueOfferService(
   actor: UserSummary,
   input: CreateOfferInput,
 ): Promise<OfferRecord> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot issue placement offers; only recruiters, Campus Placement Officers, and admins may issue offers.',
+    );
+  }
   const application = await getApplicationById(input.applicationId);
   if (!application) {
     throw new NotFoundError('Referenced application does not exist');
+  }
+  if (
+    application.status === 'withdrawn' ||
+    application.status === 'rejected' ||
+    application.status === 'accepted'
+  ) {
+    throw new BadRequestError(
+      `Cannot issue a new offer for an application in "${application.status}" state`,
+    );
   }
   if (actor.role === 'recruiter') {
     const companyScope = await resolveRecruiterCompanyScope(actor);
@@ -1106,51 +1213,95 @@ export async function respondOfferService(
   offerId: number,
   input: UpdateOfferStatusInput,
 ): Promise<OfferRecord> {
+  if (user.role !== 'student') {
+    throw new ForbiddenError('Only students may accept or decline placement offers');
+  }
   const offer = await getOfferById(offerId);
   if (!offer) {
     throw new NotFoundError('Offer record not found');
   }
-  if (user.role === 'student') {
-    const profile = await getStudentProfileService(user);
-    if (offer.studentId !== profile.id) {
-      throw new ForbiddenError('Students may only respond to their own offers');
-    }
-    if (input.status !== 'accepted' && input.status !== 'declined') {
-      throw new BadRequestError('Students may only accept or decline a pending offer');
-    }
-    const isInternshipOffer =
-      offer.packageAmount <= 0 || /type=internship/i.test(offer.letterReference ?? '');
-    if (input.status === 'accepted' && !isInternshipOffer) {
-      const policy = await getActivePlacementPolicy();
-      const policyMap = await getStudentPolicyContextMap(policy, [profile.id]);
-      const bundle = policyMap.get(profile.id);
-      if (bundle?.acceptedOffer && bundle.acceptedOffer.offerId !== offer.id) {
-        const upgradeDelta = computeOfferUpgradeDelta({
-          policy,
-          offerId: offer.id,
-          offerPackageAmount: offer.packageAmount,
-          acceptedOffer: bundle.acceptedOffer,
-          hasUpgradeBypassWaiver: bundle.snapshot.hasUpgradeBypassWaiver,
-        });
-        if (upgradeDelta && !upgradeDelta.meetsUpgradeRule) {
-          throw new BadRequestError(
-            `Campus upgrade policy prevents accepting this offer over ${upgradeDelta.existingAcceptedCompany} (requires ${formatTierLabel('dream')}/${formatTierLabel('super_dream')} upgrade ≥ ${policy.upgradeMultiplier.toFixed(2)}x CTC).`,
-          );
-        }
+  const profile = await getStudentProfileService(user);
+  if (offer.studentId !== profile.id) {
+    throw new ForbiddenError('Students may only respond to their own offers');
+  }
+  if (offer.status !== 'pending') {
+    throw new BadRequestError('Only pending offers can be responded to');
+  }
+  if (offer.expiresAt && new Date(offer.expiresAt).getTime() <= Date.now()) {
+    throw new BadRequestError(
+      'This offer validity window has expired; ask the placement officer or recruiter to extend it',
+    );
+  }
+  if (input.status !== 'accepted' && input.status !== 'declined') {
+    throw new BadRequestError('Students may only accept or decline a pending offer');
+  }
+  const isInternshipOffer =
+    offer.packageAmount <= 0 || /type=internship/i.test(offer.letterReference ?? '');
+  if (input.status === 'accepted' && !isInternshipOffer) {
+    const policy = await getActivePlacementPolicy();
+    const policyMap = await getStudentPolicyContextMap(policy, [profile.id]);
+    const bundle = policyMap.get(profile.id);
+    if (bundle?.acceptedOffer && bundle.acceptedOffer.offerId !== offer.id) {
+      const upgradeDelta = computeOfferUpgradeDelta({
+        policy,
+        offerId: offer.id,
+        offerPackageAmount: offer.packageAmount,
+        acceptedOffer: bundle.acceptedOffer,
+        hasUpgradeBypassWaiver: bundle.snapshot.hasUpgradeBypassWaiver,
+      });
+      if (upgradeDelta && !upgradeDelta.meetsUpgradeRule) {
+        throw new BadRequestError(
+          `Campus upgrade policy prevents accepting this offer over ${upgradeDelta.existingAcceptedCompany} (requires ${formatTierLabel('dream')}/${formatTierLabel('super_dream')} upgrade ≥ ${policy.upgradeMultiplier.toFixed(2)}x CTC).`,
+        );
       }
     }
   }
 
-  const updated = await updateOfferStatusRecord(offerId, input.status);
-  if (user.role !== 'student') {
-    await recordAuditLog({
-      actor: user,
-      action: 'OFFER_STATUS_UPDATED',
-      entityType: 'offer',
-      entityId: offerId,
-      summary: `Updated ${offer.companyName} offer for ${offer.studentName} to ${input.status}.`,
+  return updateOfferStatusRecord(offerId, input.status);
+}
+
+export async function extendOfferValidityService(
+  actor: UserSummary,
+  offerId: number,
+  input: ExtendOfferValidityInput,
+): Promise<OfferRecord> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot extend offer validity; contact a Campus Placement Officer or recruiter.',
+    );
+  }
+  const offer = await getOfferById(offerId);
+  if (!offer) {
+    throw new NotFoundError('Offer record not found');
+  }
+  if (actor.role === 'recruiter') {
+    const companyScope = await resolveRecruiterCompanyScope(actor);
+    if (companyScope && offer.companyName.toLowerCase() !== companyScope.toLowerCase()) {
+      throw new ForbiddenError('Recruiters may only extend offers from their own company');
+    }
+  }
+
+  const updated = await extendOfferValidityRecord(offerId, input.extendDays, input.reason);
+
+  const studentUserId = await findStudentUserId(offer.studentId);
+  if (studentUserId !== null) {
+    await createNotificationRecord({
+      userId: studentUserId,
+      category: 'offer',
+      title: `Offer Validity Extended: ${offer.companyName}`,
+      message: `Decision window for ${offer.roleTitle} extended by ${input.extendDays} day(s): "${input.reason.trim()}".`,
+      actionUrl: '/offers',
     });
   }
+
+  await recordAuditLog({
+    actor,
+    action: 'OFFER_VALIDITY_EXTENDED',
+    entityType: 'offer',
+    entityId: offerId,
+    summary: `Extended offer #${offerId} (${offer.companyName} — ${offer.studentName}) by ${input.extendDays} day(s): ${input.reason.trim()}.`,
+  });
+
   return updated;
 }
 
@@ -1472,6 +1623,17 @@ export async function bulkUpdateApplicationStatusService(
       skipped.push({ id: appId, label, reason: 'Withdrawn applications cannot change stage' });
       continue;
     }
+    if (existing.status !== input.status) {
+      const allowedNext = ALLOWED_APPLICATION_TRANSITIONS[existing.status] ?? [];
+      if (!allowedNext.includes(input.status)) {
+        skipped.push({
+          id: appId,
+          label,
+          reason: `Cannot transition from "${existing.status}" to "${input.status}"`,
+        });
+        continue;
+      }
+    }
 
     await updateApplicationStatusRecord(
       appId,
@@ -1640,6 +1802,11 @@ export async function bulkIssueOffersService(
   actor: UserSummary,
   input: BulkIssueOffersInput,
 ): Promise<BulkOperationResult> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot bulk issue placement offers; only recruiters, Campus Placement Officers, and admins may issue offers.',
+    );
+  }
   const uniqueIds = Array.from(new Set(input.applicationIds));
   const companyScope = await resolveRecruiterCompanyScope(actor);
   const deptScope = resolveStaffDepartmentScope(actor);
@@ -1662,7 +1829,11 @@ export async function bulkIssueOffersService(
       skipped.push({ id: appId, label, reason: `Out of department scope (${deptScope} only)` });
       continue;
     }
-    if (application.status === 'withdrawn' || application.status === 'rejected') {
+    if (
+      application.status === 'withdrawn' ||
+      application.status === 'rejected' ||
+      application.status === 'accepted'
+    ) {
       skipped.push({
         id: appId,
         label,
@@ -1973,6 +2144,119 @@ export async function upsertInterviewScorecardService(
   });
 
   return scorecard;
+}
+
+export async function releaseInterviewFeedbackService(
+  actor: UserSummary,
+  interviewId: number,
+  input: ReleaseInterviewFeedbackInput,
+): Promise<ReleasedInterviewFeedback> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot release recruiter interview feedback summaries.',
+    );
+  }
+  const existing = await getInterviewById(interviewId, { hideScorecard: false });
+  if (!existing) {
+    throw new NotFoundError('Interview slot not found');
+  }
+  if (actor.role === 'recruiter') {
+    const companyScope = await resolveRecruiterCompanyScope(actor);
+    if (companyScope && existing.companyName.toLowerCase() !== companyScope.toLowerCase()) {
+      throw new ForbiddenError(
+        'Recruiters may only release interview feedback for their own company drives',
+      );
+    }
+  }
+
+  const released = await releaseInterviewFeedbackRecord({ interviewId, input });
+
+  const studentUserId = await findStudentUserId(existing.studentId);
+  if (studentUserId !== null) {
+    await createNotificationRecord({
+      userId: studentUserId,
+      category: 'interview',
+      title: `Interview Prep Tags Released: ${existing.companyName}`,
+      message: `${existing.roundTitle} prep focus tags (${released.releasedTags.join(', ')}) are now available in Interviews and synced to your Roadmap.`,
+      actionUrl: '/interviews',
+    });
+  }
+
+  await recordAuditLog({
+    actor,
+    action: 'INTERVIEW_FEEDBACK_RELEASED',
+    entityType: 'interview',
+    entityId: interviewId,
+    summary: `Released student-visible prep tags (${released.releasedTags.join(', ')}) for ${existing.studentName} (${existing.companyName}).`,
+  });
+
+  return released;
+}
+
+export async function createFeedbackAppealService(
+  user: UserSummary,
+  interviewId: number,
+  input: CreateFeedbackAppealInput,
+): Promise<FeedbackAppealRecord> {
+  if (user.role !== 'student') {
+    throw new ForbiddenError('Only students may file feedback appeals');
+  }
+  const profile = await getStudentProfileService(user);
+  const appeal = await createFeedbackAppealRecord({
+    interviewId,
+    studentId: profile.id,
+    input,
+  });
+
+  await recordAuditLog({
+    actor: user,
+    action: 'FEEDBACK_APPEAL_SUBMITTED',
+    entityType: 'feedback_appeal',
+    entityId: appeal.id,
+    summary: `Filed feedback appeal for interview #${interviewId}.`,
+  });
+
+  return appeal;
+}
+
+export async function resolveFeedbackAppealService(
+  actor: UserSummary,
+  appealId: number,
+  input: ResolveFeedbackAppealInput,
+): Promise<FeedbackAppealRecord> {
+  if (isDepartmentCoordinator(actor)) {
+    throw new ForbiddenError(
+      'Department coordinators cannot adjudicate placement interview feedback appeals; escalate to a Campus Placement Officer.',
+    );
+  }
+  const resolved = await resolveFeedbackAppealRecord({
+    appealId,
+    officer: actor,
+    input,
+  });
+
+  const studentUserId = await findStudentUserId(resolved.studentId);
+  if (studentUserId !== null) {
+    await createNotificationRecord({
+      userId: studentUserId,
+      category: 'interview',
+      title: `Interview Appeal ${
+        resolved.status === 'resolved_accepted' ? 'Accepted' : 'Reviewed'
+      }`,
+      message: `${actor.fullName} updated your feedback appeal: "${resolved.officerNote ?? ''}"`,
+      actionUrl: '/interviews',
+    });
+  }
+
+  await recordAuditLog({
+    actor,
+    action: 'FEEDBACK_APPEAL_RESOLVED',
+    entityType: 'feedback_appeal',
+    entityId: appealId,
+    summary: `Resolved feedback appeal #${appealId} as ${resolved.status}.`,
+  });
+
+  return resolved;
 }
 
 export async function listShortlistsService(user: UserSummary): Promise<CandidateShortlistRecord[]> {

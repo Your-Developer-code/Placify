@@ -16,6 +16,7 @@ import {
   createCompanySchema,
   createDeletionRequestSchema,
   createDriveSchema,
+  createFeedbackAppealSchema,
   createInterviewExperienceSchema,
   createInterviewSchema,
   createInterviewScorecardSchema,
@@ -26,12 +27,15 @@ import {
   createUxFeedbackSchema,
   csvImportStudentsSchema,
   driveHrSignoffSchema,
+  extendOfferValiditySchema,
   guidanceChatRequestSchema,
   ledgerSyncRequestSchema,
   loginRequestSchema,
   massDiscrepancyNotifySchema,
   registerRequestSchema,
+  releaseInterviewFeedbackSchema,
   resolveDiscrepancySchema,
+  resolveFeedbackAppealSchema,
   respondCandidateInviteSchema,
   studentDiscrepancyResponseSchema,
   toggleShortlistSchema,
@@ -51,7 +55,6 @@ import {
   uploadStudentDocumentSchema,
   verifyPortfolioItemSchema,
 } from '../../contracts/index.ts';
-import { hasPermission } from '../../contracts/enums.ts';
 import { checkDatabaseConnection } from '../../db/index.ts';
 import { ensureSeededDatabase } from '../../db/seed.ts';
 import { adminAuth, isFirebaseAdminConfigured } from '../../lib/firebase-admin.ts';
@@ -59,6 +62,7 @@ import { BadRequestError, ForbiddenError, UnauthorizedError } from '../errors.ts
 import {
   attachAuthContext,
   clearSessionCookie,
+  requireAnyPermission,
   requireAuth,
   requirePermission,
   setSessionCookie,
@@ -85,6 +89,7 @@ import {
   createCompanyService,
   createDeletionRequestService,
   createDriveService,
+  createFeedbackAppealService,
   createInterviewExperienceService,
   createInterviewService,
   createInviteService,
@@ -99,6 +104,7 @@ import {
   exportApplicationsCsvService,
   exportMyDataService,
   exportPlacementRosterCsvService,
+  extendOfferValidityService,
   getAchievementProofBinaryService,
   getAdminDashboardService,
   getAdminPolicyOverviewService,
@@ -135,6 +141,8 @@ import {
   markAllNotificationsReadService,
   markNotificationReadService,
   notifyPendingSignupService,
+  releaseInterviewFeedbackService,
+  resolveFeedbackAppealService,
   respondInviteService,
   respondOfferService,
   revokeStudentWaiverService,
@@ -183,6 +191,7 @@ import {
   sendMassDiscrepancyNotificationService,
   signoffDriveHrRosterService,
 } from '../services/verification-ledger-service.ts';
+import { createRoadmapRouter } from './roadmap.ts';
 
 function parseIdParam(raw: string | string[] | undefined, label: string): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -465,7 +474,7 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/students/:studentId/documents/:docType',
-    requireAuth,
+    requireAnyPermission('student:read_own', 'portfolio:verify', 'talent:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const studentId = parseIdParam(req.params.studentId, 'student id');
@@ -867,7 +876,7 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/verifications/achievements/:id/proof',
-    requireAuth,
+    requireAnyPermission('portfolio:manage_own', 'portfolio:verify'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const id = parseIdParam(req.params.id, 'achievement id');
@@ -1134,7 +1143,7 @@ export function createApiRouter(): express.Router {
   // Direct Drive Invites (Recruiters / Placement Cell -> Students)
   router.get(
     '/invites',
-    requireAuth,
+    requireAnyPermission('talent:read', 'drive:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const items = await listInvitesService(getAuthenticatedUser(req));
@@ -1414,13 +1423,10 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/applications',
-    requireAuth,
+    requireAnyPermission('application:read_own', 'application:read_all'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const actor = getAuthenticatedUser(req);
-        if (!hasPermission(actor.role, 'application:read_own') && !hasPermission(actor.role, 'application:read_all')) {
-          throw new ForbiddenError('Role is not authorized to access applications');
-        }
         const parsed = applicationListQuerySchema.safeParse(req.query);
         if (!parsed.success) {
           throw new BadRequestError(parsed.error.issues[0]?.message ?? 'Invalid filter parameters');
@@ -1452,13 +1458,10 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/applications/:id',
-    requireAuth,
+    requireAnyPermission('application:read_own', 'application:read_all'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const actor = getAuthenticatedUser(req);
-        if (!hasPermission(actor.role, 'application:read_own') && !hasPermission(actor.role, 'application:read_all')) {
-          throw new ForbiddenError('Role is not authorized to inspect application details');
-        }
         const id = parseIdParam(req.params.id, 'application id');
         const detail = await getApplicationDetailService(actor, id);
         res.json(detail);
@@ -1604,16 +1607,85 @@ export function createApiRouter(): express.Router {
     },
   );
 
+  router.patch(
+    '/interviews/:id/release-feedback',
+    requirePermission('interview:manage'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const id = parseIdParam(req.params.id, 'interview id');
+        const parsed = releaseInterviewFeedbackSchema.safeParse(req.body);
+        if (!parsed.success) {
+          throw new BadRequestError(
+            parsed.error.issues[0]?.message ?? 'Invalid interview feedback release payload',
+          );
+        }
+        const released = await releaseInterviewFeedbackService(
+          getAuthenticatedUser(req),
+          id,
+          parsed.data,
+        );
+        res.json(released);
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/interviews/:id/appeal',
+    requirePermission('interview:read_own'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const id = parseIdParam(req.params.id, 'interview id');
+        const parsed = createFeedbackAppealSchema.safeParse(req.body);
+        if (!parsed.success) {
+          throw new BadRequestError(
+            parsed.error.issues[0]?.message ?? 'Invalid feedback appeal payload',
+          );
+        }
+        const appeal = await createFeedbackAppealService(
+          getAuthenticatedUser(req),
+          id,
+          parsed.data,
+        );
+        res.status(201).json(appeal);
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  router.patch(
+    '/interviews/appeals/:id',
+    requirePermission('portfolio:verify'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const id = parseIdParam(req.params.id, 'appeal id');
+        const parsed = resolveFeedbackAppealSchema.safeParse(req.body);
+        if (!parsed.success) {
+          throw new BadRequestError(
+            parsed.error.issues[0]?.message ?? 'Invalid appeal resolution payload',
+          );
+        }
+        const resolved = await resolveFeedbackAppealService(
+          getAuthenticatedUser(req),
+          id,
+          parsed.data,
+        );
+        res.json(resolved);
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
   // Offers
   router.get(
     '/offers',
-    requireAuth,
+    requireAnyPermission('offer:read_own', 'offer:read_all'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const actor = getAuthenticatedUser(req);
-        if (!hasPermission(actor.role, 'offer:read_own') && !hasPermission(actor.role, 'offer:read_all')) {
-          throw new ForbiddenError('Role is not authorized to view placement offers');
-        }
         const items = await listOffersService(actor);
         res.json({ items });
       } catch (err: unknown) {
@@ -1660,13 +1732,10 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/offers/:id',
-    requireAuth,
+    requireAnyPermission('offer:read_own', 'offer:read_all'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const actor = getAuthenticatedUser(req);
-        if (!hasPermission(actor.role, 'offer:read_own') && !hasPermission(actor.role, 'offer:read_all')) {
-          throw new ForbiddenError('Role is not authorized to view offer details');
-        }
         const id = parseIdParam(req.params.id, 'offer id');
         const detail = await getOfferDetailService(actor, id);
         res.json(detail);
@@ -1687,6 +1756,30 @@ export function createApiRouter(): express.Router {
           throw new BadRequestError(parsed.error.issues[0]?.message ?? 'Invalid offer status');
         }
         const updated = await respondOfferService(getAuthenticatedUser(req), id, parsed.data);
+        res.json(updated);
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  router.patch(
+    '/offers/:id/extend',
+    requirePermission('offer:issue'),
+    async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const id = parseIdParam(req.params.id, 'offer id');
+        const parsed = extendOfferValiditySchema.safeParse(req.body);
+        if (!parsed.success) {
+          throw new BadRequestError(
+            parsed.error.issues[0]?.message ?? 'Invalid offer extension payload',
+          );
+        }
+        const updated = await extendOfferValidityService(
+          getAuthenticatedUser(req),
+          id,
+          parsed.data,
+        );
         res.json(updated);
       } catch (err: unknown) {
         next(err);
@@ -1843,7 +1936,7 @@ export function createApiRouter(): express.Router {
   // Notifications (top-right NotificationBellPopover)
   router.get(
     '/notifications',
-    requireAuth,
+    requirePermission('notification:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const items = await listNotificationsService(getAuthenticatedUser(req));
@@ -1856,7 +1949,7 @@ export function createApiRouter(): express.Router {
 
   router.post(
     '/notifications/:id/read',
-    requireAuth,
+    requirePermission('notification:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const id = parseIdParam(req.params.id, 'notification id');
@@ -1870,7 +1963,7 @@ export function createApiRouter(): express.Router {
 
   router.post(
     '/notifications/mark-all-read',
-    requireAuth,
+    requirePermission('notification:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const result = await markAllNotificationsReadService(getAuthenticatedUser(req));
@@ -1884,7 +1977,7 @@ export function createApiRouter(): express.Router {
   // Targeted Campus Announcements
   router.get(
     '/announcements',
-    requireAuth,
+    requirePermission('announcement:read'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const items = await listAnnouncementsService(getAuthenticatedUser(req));
@@ -1998,13 +2091,10 @@ export function createApiRouter(): express.Router {
 
   router.get(
     '/privacy/deletion-requests',
-    requireAuth,
+    requireAnyPermission('privacy:manage_own', 'privacy:review_deletions'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const actor = getAuthenticatedUser(req);
-        if (!hasPermission(actor.role, 'privacy:manage_own') && !hasPermission(actor.role, 'privacy:review_deletions')) {
-          throw new ForbiddenError('Role is not authorized to view deletion requests');
-        }
         const items = await listDeletionRequestsService(actor);
         res.json({ items });
       } catch (err: unknown) {
@@ -2265,7 +2355,7 @@ export function createApiRouter(): express.Router {
 
   router.post(
     '/platform/feedback',
-    requireAuth,
+    requirePermission('feedback:submit'),
     async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       try {
         const parsed = createUxFeedbackSchema.safeParse(req.body);
@@ -2301,6 +2391,8 @@ export function createApiRouter(): express.Router {
       }
     },
   );
+
+  router.use('/roadmap', createRoadmapRouter());
 
   return router;
 }

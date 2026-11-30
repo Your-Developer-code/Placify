@@ -10,7 +10,8 @@ import {
   UserX,
   Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ACCOUNT_STATUSES,
   CAMPUS_DEPARTMENTS,
@@ -23,6 +24,7 @@ import {
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import {
+  HubTabBar,
   KpiMetricTile,
   ModalDialog,
   ROLE_LABELS,
@@ -55,12 +57,34 @@ const ACCOUNT_STATUS_META: Readonly<
 
 export function UserGovernancePage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const statusParam = searchParams.get('status');
+    if (
+      statusParam === 'all' ||
+      (statusParam && (ACCOUNT_STATUSES as readonly string[]).includes(statusParam))
+    ) {
+      setStatusFilter(statusParam as 'all' | AccountStatus);
+    }
+    const roleParam = searchParams.get('role');
+    if (
+      roleParam === 'all' ||
+      (roleParam && (USER_ROLES as readonly string[]).includes(roleParam))
+    ) {
+      setRoleFilter(roleParam as 'all' | UserRole);
+    }
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+    }
+  }, [searchParams]);
 
   const [rejectTarget, setRejectTarget] = useState<AdminUserRecord | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -221,6 +245,10 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
           value={stats.pending}
           context={stats.pending > 0 ? 'Awaiting Dean review' : 'Queue cleared'}
           icon={<ShieldAlert className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => {
+            setStatusFilter('pending_approval');
+            setRoleFilter('all');
+          }}
         />
         <KpiMetricTile
           tilt
@@ -229,6 +257,10 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
           value={stats.active}
           context="Verified workspace access"
           icon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => {
+            setStatusFilter('active');
+            setRoleFilter('all');
+          }}
         />
         <KpiMetricTile
           tilt
@@ -237,6 +269,10 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
           value={stats.staff}
           context="Officers & Dept Coordinators"
           icon={<Users className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => {
+            setStatusFilter('active');
+            setRoleFilter('staff');
+          }}
         />
         <KpiMetricTile
           tilt
@@ -245,6 +281,10 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
           value={stats.restricted}
           context="Blocked from login"
           icon={<UserX className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => {
+            setStatusFilter('suspended');
+            setRoleFilter('all');
+          }}
         />
       </div>
 
@@ -268,27 +308,17 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
       {/* Filter Bar */}
       <SurfaceCard staggerMs={60} padding="sm" className="space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="overflow-x-auto pb-1 lg:pb-0">
-            <div role="tablist" aria-label="Filter users by account status" className="seg">
-              {(['all', ...ACCOUNT_STATUSES] as const).map((status) => {
-                const active = statusFilter === status;
-                const label =
-                  status === 'all' ? 'All Statuses' : ACCOUNT_STATUS_META[status].label;
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    data-active={active}
-                    onClick={() => setStatusFilter(status)}
-                    className="min-h-[38px]"
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="min-w-0">
+            <HubTabBar
+              ariaLabel="Filter users by account status"
+              size="sm"
+              activeId={statusFilter}
+              onChange={setStatusFilter}
+              tabs={(['all', ...ACCOUNT_STATUSES] as const).map((status) => ({
+                id: status,
+                label: status === 'all' ? 'All Statuses' : ACCOUNT_STATUS_META[status].label,
+              }))}
+            />
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -311,6 +341,24 @@ export function UserGovernancePage({ embedded = false }: { embedded?: boolean } 
                 placeholder="Name, email, company, dept..."
               />
             </div>
+            {(statusFilter !== 'all' || roleFilter !== 'all' || search) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setStatusFilter('all');
+                  setRoleFilter('all');
+                  setSearch('');
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('status');
+                  next.delete('role');
+                  next.delete('search');
+                  setSearchParams(next, { replace: true });
+                }}
+              >
+                Reset
+              </Button>
+            )}
           </div>
         </div>
       </SurfaceCard>

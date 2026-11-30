@@ -18,12 +18,18 @@ import {
   Video,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   INTERVIEW_MODES,
+  INTERVIEW_STATUSES,
   SCORECARD_RECOMMENDATIONS,
+  createFeedbackAppealSchema,
   createInterviewSchema,
   createInterviewScorecardSchema,
+  isCampusPlacementOfficer,
+  releaseInterviewFeedbackSchema,
+  resolveFeedbackAppealSchema,
   updateInterviewStatusSchema,
   type ApplicationRecord,
   type InterviewConflictDetail,
@@ -35,7 +41,13 @@ import {
 } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
-import { ApiClientError, apiRequest } from '../lib/api-client.ts';
+import {
+  ApiClientError,
+  apiRequest,
+  createFeedbackAppeal,
+  releaseInterviewFeedback,
+  resolveFeedbackAppeal,
+} from '../lib/api-client.ts';
 import {
   ModalDialog,
   SearchInput,
@@ -44,6 +56,7 @@ import {
 } from '../components/composites/index.ts';
 import {
   Alert,
+  Badge,
   Button,
   Checkbox,
   EmptyState,
@@ -90,7 +103,7 @@ function downloadInterviewIcs(iv: InterviewRecord): void {
     'PRODID:-//Placify//Campus Placement Schedule//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:placify-interview-${iv.id}@example.edu`,
+    `UID:placify-interview-${iv.id}@demo.placify.local`,
     `DTSTAMP:${formatIcsUtc(new Date())}`,
     `DTSTART:${formatIcsUtc(start)}`,
     `DTEND:${formatIcsUtc(end)}`,
@@ -115,12 +128,27 @@ function downloadInterviewIcs(iv: InterviewRecord): void {
 export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, can } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'list' | 'timeline'>('list');
+
+  useEffect(() => {
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+    }
+    const statusParam = searchParams.get('status');
+    if (
+      statusParam === 'all' ||
+      (statusParam && (INTERVIEW_STATUSES as readonly string[]).includes(statusParam))
+    ) {
+      setStatusFilter(statusParam);
+    }
+  }, [searchParams]);
 
   const [rescheduleTarget, setRescheduleTarget] = useState<InterviewRecord | null>(null);
   const [rescheduleReason, setRescheduleReason] = useState('');
@@ -150,6 +178,25 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
     markCompleted: true,
   });
   const [scorecardError, setScorecardError] = useState<string | null>(null);
+
+  // Release student-visible prep feedback modal (staff / recruiter)
+  const [releaseTarget, setReleaseTarget] = useState<InterviewRecord | null>(null);
+  const [releaseTagsInput, setReleaseTagsInput] = useState('');
+  const [releaseSummaryInput, setReleaseSummaryInput] = useState('');
+  const [releaseError, setReleaseError] = useState<string | null>(null);
+
+  // Student feedback appeal modal
+  const [appealTarget, setAppealTarget] = useState<InterviewRecord | null>(null);
+  const [appealReason, setAppealReason] = useState('');
+  const [appealError, setAppealError] = useState<string | null>(null);
+
+  // Officer appeal resolution modal
+  const [resolveAppealTarget, setResolveAppealTarget] = useState<InterviewRecord | null>(null);
+  const [resolveAppealStatus, setResolveAppealStatus] = useState<
+    'resolved_accepted' | 'resolved_dismissed'
+  >('resolved_accepted');
+  const [resolveAppealNote, setResolveAppealNote] = useState('');
+  const [resolveAppealError, setResolveAppealError] = useState<string | null>(null);
 
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
@@ -292,6 +339,81 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
     },
   });
 
+  const releaseFeedbackMutation = useMutation({
+    mutationFn: ({
+      id,
+      releasedTags,
+      studentVisibleSummary,
+    }: {
+      id: number;
+      releasedTags: string[];
+      studentVisibleSummary: string;
+    }) => releaseInterviewFeedback(id, { releasedTags, studentVisibleSummary }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['interviews'] });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['student-roadmap'] });
+      setReleaseTarget(null);
+      setReleaseError(null);
+      pushToast({
+        tone: 'success',
+        title: 'Prep Feedback Released',
+        description: 'Skill tags and constructive summary are now visible to the student.',
+      });
+    },
+    onError: (err: unknown) => {
+      setReleaseError(err instanceof Error ? err.message : 'Unable to release prep feedback');
+    },
+  });
+
+  const createAppealMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      createFeedbackAppeal(id, { reason }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['interviews'] });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      setAppealTarget(null);
+      setAppealReason('');
+      setAppealError(null);
+      pushToast({
+        tone: 'success',
+        title: 'Feedback Appeal Submitted',
+        description: 'Placement cell officers have been notified to review your appeal.',
+      });
+    },
+    onError: (err: unknown) => {
+      setAppealError(err instanceof Error ? err.message : 'Unable to submit feedback appeal');
+    },
+  });
+
+  const resolveAppealMutation = useMutation({
+    mutationFn: ({
+      appealId,
+      status,
+      officerNote,
+    }: {
+      appealId: number;
+      status: 'resolved_accepted' | 'resolved_dismissed';
+      officerNote: string;
+    }) => resolveFeedbackAppeal(appealId, { status, officerNote }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['interviews'] });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      await queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
+      setResolveAppealTarget(null);
+      setResolveAppealNote('');
+      setResolveAppealError(null);
+      pushToast({
+        tone: 'success',
+        title: 'Appeal Resolved',
+        description: 'Resolution outcome recorded and student notified.',
+      });
+    },
+    onError: (err: unknown) => {
+      setResolveAppealError(err instanceof Error ? err.message : 'Unable to resolve appeal');
+    },
+  });
+
   const filteredInterviews = useMemo(() => {
     const items = interviewsQuery.data?.items ?? [];
     const q = search.trim().toLowerCase();
@@ -418,6 +540,66 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
       return;
     }
     saveScorecardMutation.mutate({ id: scorecardTarget.id, payload: parsed.data });
+  };
+
+  const openReleaseFeedbackModal = (iv: InterviewRecord): void => {
+    setReleaseTarget(iv);
+    setReleaseError(null);
+    setReleaseTagsInput(
+      iv.releasedFeedback?.releasedTags.join(', ') || 'System Design, Problem Solving',
+    );
+    setReleaseSummaryInput(iv.releasedFeedback?.studentVisibleSummary ?? '');
+  };
+
+  const handleReleaseFeedbackSubmit = (): void => {
+    if (!releaseTarget) return;
+    setReleaseError(null);
+    const tags = releaseTagsInput
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const parsed = releaseInterviewFeedbackSchema.safeParse({
+      releasedTags: tags,
+      studentVisibleSummary: releaseSummaryInput,
+    });
+    if (!parsed.success) {
+      setReleaseError(parsed.error.issues[0]?.message ?? 'Enter valid skill tags and summary.');
+      return;
+    }
+    releaseFeedbackMutation.mutate({
+      id: releaseTarget.id,
+      releasedTags: parsed.data.releasedTags,
+      studentVisibleSummary: parsed.data.studentVisibleSummary,
+    });
+  };
+
+  const handleAppealSubmit = (): void => {
+    if (!appealTarget) return;
+    setAppealError(null);
+    const parsed = createFeedbackAppealSchema.safeParse({ reason: appealReason });
+    if (!parsed.success) {
+      setAppealError(parsed.error.issues[0]?.message ?? 'Provide a clear explanation.');
+      return;
+    }
+    createAppealMutation.mutate({ id: appealTarget.id, reason: parsed.data.reason });
+  };
+
+  const handleResolveAppealSubmit = (): void => {
+    if (!resolveAppealTarget?.appeal) return;
+    setResolveAppealError(null);
+    const parsed = resolveFeedbackAppealSchema.safeParse({
+      status: resolveAppealStatus,
+      officerNote: resolveAppealNote,
+    });
+    if (!parsed.success) {
+      setResolveAppealError(parsed.error.issues[0]?.message ?? 'Enter a valid resolution note.');
+      return;
+    }
+    resolveAppealMutation.mutate({
+      appealId: resolveAppealTarget.appeal.id,
+      status: parsed.data.status,
+      officerNote: parsed.data.officerNote,
+    });
   };
 
   return (
@@ -550,6 +732,24 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
             />
           </div>
         </div>
+        {(search || statusFilter !== 'all') && (
+          <div className="mt-3 flex items-center justify-end border-t border-[var(--border)] pt-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+                const next = new URLSearchParams(searchParams);
+                next.delete('search');
+                next.delete('status');
+                setSearchParams(next, { replace: true });
+              }}
+            >
+              Reset Filters
+            </Button>
+          </div>
+        )}
       </SurfaceCard>
 
       {interviewsQuery.isLoading ? (
@@ -613,12 +813,17 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
                             {iv.studentName} ({iv.studentDepartment}) · Panel: {iv.interviewerName} ·{' '}
                             {modeLabel(iv.mode)}
                           </p>
-                          {iv.scorecard && (
+                          {user?.role !== 'student' && iv.scorecard && (
                             <p className="font-mono text-[11px] text-[var(--primary)] tabular-nums">
                               Scorecard: Tech {iv.scorecard.technicalScore}/5 · PS{' '}
                               {iv.scorecard.problemSolvingScore}/5 · Comm{' '}
                               {iv.scorecard.communicationScore}/5 ·{' '}
                               {iv.scorecard.overallRecommendation.replace('_', ' ').toUpperCase()}
+                            </p>
+                          )}
+                          {iv.releasedFeedback && (
+                            <p className="text-[11px] text-[var(--muted-foreground)]">
+                              Prep Focus: {iv.releasedFeedback.releasedTags.join(' · ')}
                             </p>
                           )}
                         </div>
@@ -717,12 +922,12 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
                   </div>
                 </div>
 
-                {iv.scorecard && (
+                {user?.role !== 'student' && iv.scorecard && (
                   <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--foreground)]">
                         <Star className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-                        Interview Evaluation Scorecard ·{' '}
+                        Panel Evaluation Scorecard (Internal) ·{' '}
                         <span className="font-mono uppercase text-[var(--primary)]">
                           {iv.scorecard.overallRecommendation.replace('_', ' ')}
                         </span>
@@ -738,6 +943,54 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
                         — {iv.scorecard.evaluatorName}
                       </span>
                     </p>
+                  </div>
+                )}
+
+                {iv.releasedFeedback && (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--foreground)]">
+                        Released Preparation Feedback
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                        Released {format(new Date(iv.releasedFeedback.releasedAt), 'dd MMM yyyy')}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-[var(--primary)]">
+                      Focus Areas: {iv.releasedFeedback.releasedTags.join(' · ')}
+                    </p>
+                    {iv.releasedFeedback.studentVisibleSummary && (
+                      <p className="text-[var(--muted-foreground)]">
+                        {iv.releasedFeedback.studentVisibleSummary}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {iv.appeal && (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] px-4 py-3 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--foreground)]">
+                        Feedback Review Appeal
+                      </span>
+                      <Badge
+                        tone={
+                          iv.appeal.status === 'pending'
+                            ? 'warning'
+                            : iv.appeal.status === 'resolved_accepted'
+                              ? 'success'
+                              : 'neutral'
+                        }
+                        label={iv.appeal.status.replace(/_/g, ' ')}
+                      />
+                    </div>
+                    <p className="text-[var(--muted-foreground)]">Student reason: {iv.appeal.reason}</p>
+                    {iv.appeal.officerNote && (
+                      <p className="text-[var(--foreground)]">
+                        Placement Cell Resolution ({iv.appeal.resolvedByName ?? 'Officer'}):{' '}
+                        {iv.appeal.officerNote}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -791,15 +1044,36 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
                         <Button
                           variant="outline"
                           size="sm"
+                          disabled={(iv.rescheduleCount ?? 0) >= 1}
+                          disabledReason="Reschedule limit used (max 1 request per round)"
                           leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
                           onClick={() => {
                             setRescheduleTarget(iv);
                             setRescheduleReason('');
                           }}
                         >
-                          Request Reschedule
+                          {(iv.rescheduleCount ?? 0) >= 1
+                            ? 'Reschedule Limit Used'
+                            : 'Request Reschedule'}
                         </Button>
+                        <span className="text-[11px] text-[var(--muted-foreground)]">
+                          Max 1 reschedule · &ge; 24h notice
+                        </span>
                       </>
+                    )}
+
+                    {user?.role === 'student' && iv.releasedFeedback && !iv.appeal && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setAppealTarget(iv);
+                          setAppealReason('');
+                          setAppealError(null);
+                        }}
+                      >
+                        Appeal Feedback
+                      </Button>
                     )}
 
                     {can('interview:manage') && iv.status !== 'cancelled' && (
@@ -824,6 +1098,27 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
                         >
                           {iv.scorecard ? 'Edit Scorecard' : 'Evaluate / Scorecard'}
                         </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openReleaseFeedbackModal(iv)}
+                        >
+                          {iv.releasedFeedback ? 'Update Prep Feedback' : 'Release Prep Feedback'}
+                        </Button>
+                        {isCampusPlacementOfficer(user) && iv.appeal?.status === 'pending' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => {
+                              setResolveAppealTarget(iv);
+                              setResolveAppealStatus('resolved_accepted');
+                              setResolveAppealNote('');
+                              setResolveAppealError(null);
+                            }}
+                          >
+                            Resolve Appeal
+                          </Button>
+                        )}
                         {iv.status !== 'completed' && (
                           <>
                             <Button
@@ -1246,6 +1541,156 @@ export function InterviewsPage({ embedded = false }: { embedded?: boolean } = {}
             onChange={(checked) =>
               setScorecardForm((p) => ({ ...p, markCompleted: checked }))
             }
+          />
+        </div>
+      </ModalDialog>
+
+      {/* Release Student-Visible Prep Feedback Modal */}
+      <ModalDialog
+        isOpen={releaseTarget !== null}
+        onClose={() => setReleaseTarget(null)}
+        title="Release Student Preparation Feedback"
+        description={
+          releaseTarget
+            ? `${releaseTarget.studentName} · ${releaseTarget.companyName} (Round ${releaseTarget.roundNumber})`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setReleaseTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={releaseFeedbackMutation.isPending}
+              onClick={handleReleaseFeedbackSubmit}
+            >
+              Release to Student &amp; Roadmap
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {releaseError && (
+            <Alert tone="error" title="Feedback Validation Error" description={releaseError} />
+          )}
+          <Input
+            label="Skill Focus Tags (comma-separated)"
+            required
+            value={releaseTagsInput}
+            onChange={(e) => setReleaseTagsInput(e.target.value)}
+            placeholder="System Design, SQL Indexing, Dynamic Programming"
+            hint="These tags feed directly into the student's Placement Roadmap gap analyzer without exposing panel scores."
+          />
+          <Textarea
+            label="Student-Visible Preparation Summary"
+            required
+            rows={4}
+            value={releaseSummaryInput}
+            onChange={(e) => setReleaseSummaryInput(e.target.value)}
+            placeholder="Constructive guidance on areas to strengthen for upcoming rounds..."
+          />
+        </div>
+      </ModalDialog>
+
+      {/* Student Feedback Appeal Modal */}
+      <ModalDialog
+        isOpen={appealTarget !== null}
+        onClose={() => setAppealTarget(null)}
+        title="Appeal Released Interview Feedback"
+        description={
+          appealTarget
+            ? `${appealTarget.companyName} — Round ${appealTarget.roundNumber}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setAppealTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={createAppealMutation.isPending}
+              onClick={handleAppealSubmit}
+            >
+              Submit Appeal
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {appealError && (
+            <Alert tone="error" title="Appeal Error" description={appealError} />
+          )}
+          <Textarea
+            label="Reason for Placement Cell Review"
+            required
+            rows={4}
+            value={appealReason}
+            onChange={(e) => setAppealReason(e.target.value)}
+            placeholder="Describe which technical topic or round clarification should be reviewed by the Placement Cell..."
+          />
+        </div>
+      </ModalDialog>
+
+      {/* Officer Resolve Appeal Modal */}
+      <ModalDialog
+        isOpen={resolveAppealTarget !== null}
+        onClose={() => setResolveAppealTarget(null)}
+        title="Resolve Feedback Appeal"
+        description={
+          resolveAppealTarget
+            ? `${resolveAppealTarget.studentName} · ${resolveAppealTarget.companyName} (Round ${resolveAppealTarget.roundNumber})`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setResolveAppealTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={resolveAppealMutation.isPending}
+              onClick={handleResolveAppealSubmit}
+            >
+              Record Resolution
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {resolveAppealError && (
+            <Alert tone="error" title="Resolution Error" description={resolveAppealError} />
+          )}
+          {resolveAppealTarget?.appeal && (
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs text-[var(--foreground)]">
+              <span className="font-semibold">Student Appeal: </span>
+              {resolveAppealTarget.appeal.reason}
+            </div>
+          )}
+          <Select
+            label="Resolution Decision"
+            value={resolveAppealStatus}
+            onChange={(e) =>
+              setResolveAppealStatus(
+                e.target.value as 'resolved_accepted' | 'resolved_dismissed',
+              )
+            }
+            options={[
+              { value: 'resolved_accepted', label: 'Accept Appeal & Update Guidance' },
+              { value: 'resolved_dismissed', label: 'Dismiss Appeal (Feedback Stands)' },
+            ]}
+          />
+          <Textarea
+            label="Placement Cell Resolution Note"
+            required
+            rows={3}
+            value={resolveAppealNote}
+            onChange={(e) => setResolveAppealNote(e.target.value)}
+            placeholder="Summarize review with interviewer/panel and outcome for student..."
           />
         </div>
       </ModalDialog>

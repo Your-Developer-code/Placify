@@ -48,6 +48,7 @@ import {
 } from '../lib/api-client.ts';
 import {
   ConfirmationModal,
+  HubTabBar,
   ModalDialog,
   VerificationBadge,
   useToast,
@@ -77,6 +78,8 @@ interface PortfolioPayload {
   achievements: StudentAchievementRecord[];
 }
 
+type ProfileTab = 'overview' | 'documents' | 'portfolio' | 'privacy';
+
 export function ProfilePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -84,11 +87,21 @@ export function ProfilePage() {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
-  const activeTab: 'dossier' | 'privacy' =
-    searchParams.get('tab') === 'privacy' ? 'privacy' : 'dossier';
-  const handleTabChange = (tab: 'dossier' | 'privacy') => {
+  const rawTab = searchParams.get('tab');
+  const rawFocus = searchParams.get('focus');
+  const activeTab: ProfileTab =
+    rawTab === 'privacy'
+      ? 'privacy'
+      : rawTab === 'portfolio'
+        ? 'portfolio'
+        : rawTab === 'documents' || rawFocus === 'discrepancies'
+          ? 'documents'
+          : 'overview';
+
+  const handleTabChange = (tab: ProfileTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
+    next.delete('focus');
     setSearchParams(next, { replace: true });
   };
   const { announce } = useLiveAnnouncer();
@@ -119,7 +132,8 @@ export function ProfilePage() {
   const [correctionExplanation, setCorrectionExplanation] = useState('');
   const [correctionError, setCorrectionError] = useState<string | null>(null);
 
-  // Profile form state
+  // Profile modal & form state
+  const [editProfileModalOpen, setEditProfileModalOpen] = useState(false);
   const [fullName, setFullName] = useState('');
   const [department, setDepartment] = useState('');
   const [cgpa, setCgpa] = useState('');
@@ -132,6 +146,22 @@ export function ProfilePage() {
   const [skillsInput, setSkillsInput] = useState('');
   const [bio, setBio] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('open') === 'edit') {
+      setEditProfileModalOpen(true);
+    }
+  }, [searchParams]);
+
+  const closeEditProfileModal = () => {
+    setEditProfileModalOpen(false);
+    setFormError(null);
+    if (searchParams.has('open')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   // Document upload & preview state
   const resumeInputRef = useRef<HTMLInputElement>(null);
@@ -283,7 +313,7 @@ export function ProfilePage() {
       }),
     onSuccess: async () => {
       await invalidateAll();
-      setFormError(null);
+      closeEditProfileModal();
       announce('Student profile saved');
       pushToast({
         tone: 'success',
@@ -710,44 +740,37 @@ export function ProfilePage() {
     saveAchievementMutation.mutate({ id: editingAchievement?.id, body: parsed.data });
   };
 
+  const unresolvedDiscrepancies = (discrepanciesQuery.data?.items ?? []).filter(
+    (d) => d.status === 'open' || d.status === 'student_submitted_fix',
+  );
+  const uploadedDocsCount =
+    (profile.resumeDocument ? 1 : 0) + (profile.transcriptDocument ? 1 : 0);
+
+  const openChecklistAction = (itemId: string) => {
+    const lower = itemId.toLowerCase();
+    if (lower.includes('resume') || lower.includes('transcript') || lower.includes('doc')) {
+      handleTabChange('documents');
+      return;
+    }
+    if (lower.includes('project') || lower.includes('achievement') || lower.includes('award')) {
+      handleTabChange('portfolio');
+      return;
+    }
+    if (lower.includes('consent') || lower.includes('privacy')) {
+      handleTabChange('privacy');
+      return;
+    }
+    setEditProfileModalOpen(true);
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Verified Dossier"
         title="My Dossier & Privacy"
         subtitle="Build your verified placement dossier, upload PDF resumes & transcripts for faculty validation, and manage data consent."
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="tablist" aria-label="Dossier sections" className="seg">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'dossier'}
-                onClick={() => handleTabChange('dossier')}
-                style={
-                  activeTab === 'dossier'
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                Portfolio &amp; Documents
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'privacy'}
-                onClick={() => handleTabChange('privacy')}
-                className="inline-flex items-center gap-1.5"
-                style={
-                  activeTab === 'privacy'
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Privacy &amp; Data</span>
-              </button>
-            </div>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -756,98 +779,283 @@ export function ProfilePage() {
             >
               Print / Save Resume PDF
             </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setEditProfileModalOpen(true)}
+            >
+              Edit Academics &amp; Skills
+            </Button>
           </div>
+        }
+        tabs={
+          <HubTabBar
+            ariaLabel="Dossier sections"
+            activeId={activeTab}
+            onChange={handleTabChange}
+            tabs={[
+              { id: 'overview', label: 'Academic Dossier' },
+              {
+                id: 'documents',
+                label: 'Documents & Ledger',
+                count:
+                  unresolvedDiscrepancies.length > 0
+                    ? unresolvedDiscrepancies.length
+                    : uploadedDocsCount,
+              },
+              {
+                id: 'portfolio',
+                label: 'Projects & Awards',
+                count: projects.length + achievements.length,
+              },
+              {
+                id: 'privacy',
+                label: 'Privacy & Data',
+                icon: <Shield className="h-3.5 w-3.5" aria-hidden="true" />,
+              },
+            ]}
+          />
         }
       />
 
       {activeTab === 'privacy' ? (
         <PrivacyPage embedded />
-      ) : (
-        <>
-      {/* Academic Summary + Profile Form */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-4 space-y-4">
-          <SurfaceCard staggerMs={40} className="space-y-4">
-            <div className="flex items-center gap-3.5">
-              <Avatar name={profile.fullName} src={profile.avatarUrl} size="lg" />
-              <div>
-                <h2 className="text-base font-semibold text-[var(--foreground)]">{profile.fullName}</h2>
-                <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
-                  {profile.rollNumber} · CGPA {profile.cgpa.toFixed(2)} · {profile.activeBacklogs} backlogs
+      ) : activeTab === 'overview' ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-4 space-y-4">
+            <SurfaceCard staggerMs={40} className="space-y-4">
+              <div className="flex items-center gap-3.5">
+                <Avatar name={profile.fullName} src={profile.avatarUrl} size="lg" />
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--foreground)]">{profile.fullName}</h2>
+                  <p className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
+                    {profile.rollNumber} · CGPA {profile.cgpa.toFixed(2)} · {profile.activeBacklogs} backlogs
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
+                <span className="text-[var(--muted-foreground)]">Placement Eligibility</span>
+                <Badge
+                  tone={profile.isEligible ? 'success' : 'error'}
+                  label={profile.isEligible ? 'Eligible' : 'Restricted'}
+                />
+              </div>
+
+              {profile.verificationSource === 'college_ledger' && (
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('documents')}
+                  className="flex w-full items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-left hover:text-[var(--primary)] cursor-pointer"
+                >
+                  <span className="text-[var(--muted-foreground)]">College Ledger Sync</span>
+                  <span className="font-mono text-[11px] font-medium text-[var(--foreground)]">
+                    {(profile.openDiscrepancyCount ?? 0) === 0
+                      ? 'Reconciled'
+                      : `${profile.openDiscrepancyCount} Mismatch(es) →`}
+                  </span>
+                </button>
+              )}
+
+              {completion && (
+                <div className="space-y-3 border-t border-[var(--border)] pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[var(--foreground)]">
+                      Profile Completion
+                    </span>
+                    <span className="font-mono text-xs font-bold tabular-nums text-[var(--primary)]">
+                      {completion.percentage}%
+                    </span>
+                  </div>
+                  <ProgressBar
+                    label={`${completion.completedCount}/${completion.totalCount} dossier checks`}
+                    value={completion.percentage}
+                    max={100}
+                  />
+                  <ul className="space-y-1">
+                    {completion.checklist.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => openChecklistAction(item.id)}
+                          className="flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-1.5 py-1 -mx-1.5 text-left text-xs transition-colors hover:bg-[var(--surface-muted)] cursor-pointer"
+                        >
+                          <CheckCircle2
+                            className={
+                              item.completed
+                                ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]'
+                                : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]/40'
+                            }
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={
+                              item.completed ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
+                            }
+                          >
+                            {item.label}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="border-t border-[var(--border)] pt-3">
+                <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Declared Skills</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {profile.skills.map((skill) => (
+                    <Chip key={skill} label={skill} />
+                  ))}
+                </div>
+              </div>
+            </SurfaceCard>
+          </div>
+
+          <div className="lg:col-span-8 space-y-5">
+            {(profile.openDiscrepancyCount ?? 0) > 0 && (
+              <Alert
+                tone="error"
+                title={`Placement Drive Applications Blocked (${profile.openDiscrepancyCount} Unresolved Ledger Mismatch)`}
+                description="Your dossier details do not match official KLE Tech college records. Resolve them in Documents & Ledger before applying."
+                action={
+                  <Button size="sm" variant="primary" onClick={() => handleTabChange('documents')}>
+                    Resolve Mismatches
+                  </Button>
+                }
+              />
+            )}
+
+            <SurfaceCard staggerMs={60} className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <Heading level={2}>Academic Credentials &amp; Standing</Heading>
+                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                    Faculty-attested university scores used automatically for campus eligibility filtering.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <VerificationBadge status={profile.academicVerificationStatus} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => setEditProfileModalOpen(true)}
+                  >
+                    Edit
+                  </Button>
+                </div>
+              </div>
+
+              {profile.academicVerificationNote && (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                  <span className="font-semibold text-[var(--foreground)]">
+                    {profile.academicVerifiedByName ?? 'Faculty Verifier'}:
+                  </span>{' '}
+                  {profile.academicVerificationNote}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Department</p>
+                  <p className="mt-0.5 text-sm font-semibold text-[var(--foreground)]">
+                    {profile.department}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Current CGPA</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--primary)]">
+                    {profile.cgpa.toFixed(2)} / 10
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Active Backlogs</p>
+                  <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-[var(--foreground)]">
+                    {profile.activeBacklogs ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">10th Percentage</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
+                    {profile.tenthPercentage !== null && profile.tenthPercentage !== undefined
+                      ? `${profile.tenthPercentage}%`
+                      : '—'}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">12th / Diploma %</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-[var(--foreground)]">
+                    {profile.twelfthPercentage !== null && profile.twelfthPercentage !== undefined
+                      ? `${profile.twelfthPercentage}%`
+                      : '—'}
+                  </p>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Contact Phone</p>
+                  <p className="mt-0.5 font-mono text-xs font-medium tabular-nums text-[var(--foreground)]">
+                    {profile.phone || 'Not added'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
+                <p className="text-xs font-semibold text-[var(--muted-foreground)]">Career Summary</p>
+                <p className="text-sm text-[var(--foreground)]">
+                  {profile.bio?.trim()
+                    ? profile.bio
+                    : 'No career summary written yet. Add one in Edit Academics & Skills.'}
                 </p>
               </div>
-            </div>
+            </SurfaceCard>
 
-            <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
-              <span className="text-[var(--muted-foreground)]">Placement Eligibility</span>
-              <Badge
-                tone={profile.isEligible ? 'success' : 'error'}
-                label={profile.isEligible ? 'Eligible' : 'Restricted'}
-              />
-            </div>
-
-            {profile.verificationSource === 'college_ledger' && (
-              <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
-                <span className="text-[var(--muted-foreground)]">College Ledger Sync</span>
-                <span className="font-mono text-[11px] font-medium text-[var(--foreground)]">
-                  {(profile.openDiscrepancyCount ?? 0) === 0
-                    ? 'Reconciled'
-                    : `${profile.openDiscrepancyCount} Mismatch(es)`}
-                </span>
-              </div>
-            )}
-
-            {completion && (
-              <div className="space-y-3 border-t border-[var(--border)] pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--foreground)]">
-                    Profile Completion
-                  </span>
-                  <span className="font-mono text-xs font-bold tabular-nums text-[var(--primary)]">
-                    {completion.percentage}%
-                  </span>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleTabChange('documents')}
+                className="glass-card rise flex items-center justify-between gap-3 p-4 text-left transition-colors hover:border-[var(--primary)]/50 cursor-pointer"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[var(--muted-foreground)]">
+                    Documents &amp; Ledger
+                  </p>
+                  <p className="font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                    {uploadedDocsCount}/2 PDFs Uploaded
+                  </p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    {unresolvedDiscrepancies.length > 0
+                      ? `${unresolvedDiscrepancies.length} ledger mismatch awaiting action`
+                      : 'Resume & transcript PDFs ready for review'}
+                  </p>
                 </div>
-                <ProgressBar
-                  label={`${completion.completedCount}/${completion.totalCount} dossier checks`}
-                  value={completion.percentage}
-                  max={100}
-                />
-                <ul className="space-y-1.5">
-                  {completion.checklist.map((item) => (
-                    <li key={item.id} className="flex items-start gap-2 text-xs">
-                      <CheckCircle2
-                        className={
-                          item.completed
-                            ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]'
-                            : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]/40'
-                        }
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={
-                          item.completed ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
-                        }
-                      >
-                        {item.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                <FileText className="h-5 w-5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+              </button>
 
-            <div className="border-t border-[var(--border)] pt-3">
-              <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Declared Skills</p>
-              <div className="flex flex-wrap gap-1.5">
-                {profile.skills.map((skill) => (
-                  <Chip key={skill} label={skill} />
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => handleTabChange('portfolio')}
+                className="glass-card rise flex items-center justify-between gap-3 p-4 text-left transition-colors hover:border-[var(--primary)]/50 cursor-pointer"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[var(--muted-foreground)]">
+                    Verified Portfolio Claims
+                  </p>
+                  <p className="font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                    {projects.length} Projects · {achievements.length} Awards
+                  </p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Manage capstone repos, hackathons &amp; proof certificates
+                  </p>
+                </div>
+                <FolderGit2 className="h-5 w-5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
+              </button>
             </div>
-          </SurfaceCard>
+          </div>
         </div>
-
-        <div className="lg:col-span-8 space-y-6">
+      ) : activeTab === 'documents' ? (
+        <div className="space-y-6">
           {(profile.openDiscrepancyCount ?? 0) > 0 && (
             <Alert
               tone="error"
@@ -855,9 +1063,8 @@ export function ProfilePage() {
               description="Your dossier details do not match official KLE Tech college records. Campus drive applications cannot proceed until you accept the official record or receive a placement officer override below."
             />
           )}
-          {(discrepanciesQuery.data?.items ?? []).some(
-            (d) => d.status === 'open' || d.status === 'student_submitted_fix',
-          ) && (
+
+          {unresolvedDiscrepancies.length > 0 ? (
             <SurfaceCard staggerMs={50} className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5">
@@ -873,215 +1080,99 @@ export function ProfilePage() {
               </div>
 
               <div className="divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)]">
-                {(discrepanciesQuery.data?.items ?? [])
-                  .filter((d) => d.status === 'open' || d.status === 'student_submitted_fix')
-                  .map((disc) => (
-                    <div
-                      key={disc.id}
-                      className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold uppercase tracking-wide text-[var(--foreground)]">
-                            {disc.fieldName.replace(/_/g, ' ')}
-                          </span>
-                          <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
-                            {disc.reasonCode}
-                          </span>
-                          {disc.status === 'student_submitted_fix' && (
-                            <Badge tone="info" label="Fix Submitted · Under Review" />
-                          )}
-                        </div>
-                        <p className="font-mono tabular-nums text-[var(--muted-foreground)]">
-                          Your Dossier:{' '}
-                          <span className="font-semibold text-[var(--error)]">
-                            {disc.studentClaimedValue}
-                          </span>{' '}
-                          · Official College Ledger:{' '}
-                          <span className="font-semibold text-[var(--success)]">
-                            {disc.ledgerOfficialValue}
-                          </span>
-                        </p>
-                        {disc.studentExplanation && (
-                          <p className="text-[var(--muted-foreground)]">
-                            Submitted note: {disc.studentExplanation}
-                          </p>
+                {unresolvedDiscrepancies.map((disc) => (
+                  <div
+                    key={disc.id}
+                    className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold uppercase tracking-wide text-[var(--foreground)]">
+                          {disc.fieldName.replace(/_/g, ' ')}
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                          {disc.reasonCode}
+                        </span>
+                        {disc.status === 'student_submitted_fix' && (
+                          <Badge tone="info" label="Fix Submitted · Under Review" />
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          isLoading={
-                            respondDiscrepancyMutation.isPending &&
-                            respondDiscrepancyMutation.variables?.id === disc.id
-                          }
-                          leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-                          onClick={() =>
-                            respondDiscrepancyMutation.mutate({
-                              id: disc.id,
-                              action: 'accept_ledger',
-                            })
-                          }
-                        >
-                          Accept College Record
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setCorrectedValue(disc.studentClaimedValue);
-                            setCorrectionExplanation(disc.studentExplanation ?? '');
-                            setCorrectionError(null);
-                            setCorrectionTarget(disc);
-                          }}
-                        >
-                          Submit Correction + Note
-                        </Button>
-                      </div>
+                      <p className="font-mono tabular-nums text-[var(--muted-foreground)]">
+                        Your Dossier:{' '}
+                        <span className="font-semibold text-[var(--error)]">
+                          {disc.studentClaimedValue}
+                        </span>{' '}
+                        · Official College Ledger:{' '}
+                        <span className="font-semibold text-[var(--success)]">
+                          {disc.ledgerOfficialValue}
+                        </span>
+                      </p>
+                      {disc.studentExplanation && (
+                        <p className="text-[var(--muted-foreground)]">
+                          Submitted note: {disc.studentExplanation}
+                        </p>
+                      )}
                     </div>
-                  ))}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        isLoading={
+                          respondDiscrepancyMutation.isPending &&
+                          respondDiscrepancyMutation.variables?.id === disc.id
+                        }
+                        leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() =>
+                          respondDiscrepancyMutation.mutate({
+                            id: disc.id,
+                            action: 'accept_ledger',
+                          })
+                        }
+                      >
+                        Accept College Record
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCorrectedValue(disc.studentClaimedValue);
+                          setCorrectionExplanation(disc.studentExplanation ?? '');
+                          setCorrectionError(null);
+                          setCorrectionTarget(disc);
+                        }}
+                      >
+                        Submit Correction + Note
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </SurfaceCard>
+          ) : (
+            <Alert
+              tone="success"
+              title="College Ledger & Academic Scores Reconciled"
+              description="No active discrepancies exist between your declared academic credentials and official KLE Tech university records."
+            />
           )}
-
-          <SurfaceCard staggerMs={60}>
-            <form onSubmit={handleSaveProfile} className="space-y-4" noValidate>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <Heading level={2}>Academic Credentials, Documents &amp; Skills</Heading>
-                  <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                    Updating CGPA, 10th/12th marks, or backlogs resets academic verification to Pending Review.
-                  </p>
-                </div>
-                <VerificationBadge status={profile.academicVerificationStatus} />
-              </div>
-              {profile.academicVerificationNote && (
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                  <span className="font-semibold text-[var(--foreground)]">
-                    {profile.academicVerifiedByName ?? 'Faculty Verifier'}:
-                  </span>{' '}
-                  {profile.academicVerificationNote}
-                </div>
-              )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Input
-                  label="Full Name"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                />
-                <Input
-                  label="University Roll Number"
-                  value={profile.rollNumber}
-                  disabled
-                  disabledReason="Roll numbers are locked by the university registrar"
-                />
-                <Select
-                  label="Department"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  options={Array.from(
-                    new Set([...CAMPUS_DEPARTMENTS, department].filter(Boolean)),
-                  ).map((dept) => ({ value: dept, label: dept }))}
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    label="CGPA (Out of 10)"
-                    type="number"
-                    step="0.01"
-                    required
-                    value={cgpa}
-                    onChange={(e) => setCgpa(e.target.value)}
-                  />
-                  <Input
-                    label="Active Backlogs"
-                    type="number"
-                    min="0"
-                    max="15"
-                    required
-                    value={activeBacklogs}
-                    onChange={(e) => setActiveBacklogs(e.target.value)}
-                  />
-                </div>
-                <Input
-                  label="10th Percentage (%)"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  required
-                  value={tenthPercentage}
-                  onChange={(e) => setTenthPercentage(e.target.value)}
-                />
-                <Input
-                  label="12th / Diploma Percentage (%)"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  required
-                  value={twelfthPercentage}
-                  onChange={(e) => setTwelfthPercentage(e.target.value)}
-                />
-                <Input
-                  label="Phone Number"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 98204 51230"
-                />
-                <Input
-                  label="External Resume URL (Optional)"
-                  type="url"
-                  value={resumeUrl}
-                  onChange={(e) => setResumeUrl(e.target.value)}
-                  placeholder="https://portfolio.placify.edu.in/student-cv.pdf"
-                />
-                <div className="sm:col-span-2">
-                  <Input
-                    label="External Transcript URL (Optional)"
-                    type="url"
-                    value={transcriptUrl}
-                    onChange={(e) => setTranscriptUrl(e.target.value)}
-                    placeholder="https://records.placify.edu.in/transcripts/..."
-                  />
-                </div>
-              </div>
-
-              <Input
-                label="Technical Skills (comma-separated)"
-                value={skillsInput}
-                onChange={(e) => setSkillsInput(e.target.value)}
-                hint="Matched automatically against drive eligibility & skill-gap checklists."
-              />
-
-              <Textarea
-                label="Career Summary"
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                error={formError ?? undefined}
-              />
-
-              <div className="flex justify-end pt-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={updateProfileMutation.isPending}
-                  leftIcon={<Save className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Save Academic Profile
-                </Button>
-              </div>
-            </form>
-          </SurfaceCard>
 
           {/* Uploaded PDF Documents Vault */}
           <SurfaceCard staggerMs={90} className="space-y-4">
-            <div>
-              <Heading level={2}>PDF Document Uploads</Heading>
-              <Text muted size="sm" className="mt-1">
-                Upload PDF copies (max 5 MB each) for direct recruiter and placement officer review inside Placify.
-              </Text>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <Heading level={2}>PDF Document Uploads</Heading>
+                <Text muted size="sm" className="mt-1">
+                  Upload PDF copies (max 5 MB each) for direct recruiter and placement officer review inside Placify.
+                </Text>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => setEditProfileModalOpen(true)}
+              >
+                External Document Links
+              </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1185,255 +1276,385 @@ export function ProfilePage() {
             </div>
           </SurfaceCard>
         </div>
-      </div>
-
-      {/* Engineering Projects Section */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Heading level={2}>Engineering Projects</Heading>
-            <Text muted size="sm">
-              Submit capstones and live repositories for Placement Cell endorsement. Editing an existing project triggers re-verification.
-            </Text>
-          </div>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            onClick={openAddProject}
-          >
-            Add Project
-          </Button>
-        </div>
-
-        {projects.length === 0 ? (
-          <EmptyState
-            title="No engineering projects added yet"
-            description="Showcase real-world architecture, benchmarks, and GitHub repositories for recruiter evaluation."
-            actionLabel="Add First Project"
-            onAction={openAddProject}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {projects.map((proj, idx) => (
-              <SurfaceCard
-                key={proj.id}
-                tilt
-                staggerMs={40 + Math.min(idx, 6) * 45}
-                className="flex flex-col justify-between gap-4"
+      ) : (
+        <div className="space-y-8">
+          {/* Engineering Projects Section */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Heading level={2}>Engineering Projects</Heading>
+                <Text muted size="sm">
+                  Submit capstones and live repositories for Placement Cell endorsement. Editing an existing project triggers re-verification.
+                </Text>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={openAddProject}
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-                        <FolderGit2 className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-                        <span>{proj.role}</span>
+                Add Project
+              </Button>
+            </div>
+
+            {projects.length === 0 ? (
+              <EmptyState
+                title="No engineering projects added yet"
+                description="Showcase real-world architecture, benchmarks, and GitHub repositories for recruiter evaluation."
+                actionLabel="Add First Project"
+                onAction={openAddProject}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {projects.map((proj, idx) => (
+                  <SurfaceCard
+                    key={proj.id}
+                    tilt
+                    staggerMs={40 + Math.min(idx, 6) * 45}
+                    className="flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                            <FolderGit2 className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                            <span>{proj.role}</span>
+                          </div>
+                          <h3 className="mt-1 text-base font-semibold text-[var(--foreground)]">
+                            {proj.title}
+                          </h3>
+                        </div>
+                        <VerificationBadge status={proj.verificationStatus} />
                       </div>
-                      <h3 className="mt-1 text-base font-semibold text-[var(--foreground)]">
-                        {proj.title}
-                      </h3>
-                    </div>
-                    <VerificationBadge status={proj.verificationStatus} />
-                  </div>
 
-                  <p className="text-sm text-[var(--muted-foreground)]">{proj.summary}</p>
+                      <p className="text-sm text-[var(--muted-foreground)]">{proj.summary}</p>
 
-                  {proj.impactMetric && (
-                    <p className="font-mono text-xs font-medium text-[var(--foreground)]">
-                      Outcome: {proj.impactMetric}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {proj.techStack.map((tech) => (
-                      <Chip key={tech} label={tech} />
-                    ))}
-                  </div>
-
-                  {proj.verificationNote && (
-                    <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                      <span className="font-semibold text-[var(--foreground)]">
-                        {proj.verifiedByName ?? 'Placement Officer'}:
-                      </span>{' '}
-                      {proj.verificationNote}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                  <div className="flex items-center gap-3 text-xs">
-                    {proj.repoUrl && (
-                      <a
-                        href={proj.repoUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
-                      >
-                        Repo <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    )}
-                    {proj.liveUrl && (
-                      <a
-                        href={proj.liveUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
-                      >
-                        Demo <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => openEditProject(proj)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => setDeleteProjectTarget(proj)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              </SurfaceCard>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Achievements & Certifications Section */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Heading level={2}>Achievements & Certifications</Heading>
-            <Text muted size="sm">
-              Hackathon rankings, cloud certifications, publications, and student leadership credentials.
-            </Text>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            onClick={openAddAchievement}
-          >
-            Add Achievement
-          </Button>
-        </div>
-
-        {achievements.length === 0 ? (
-          <EmptyState
-            title="No achievements or certifications added yet"
-            description="Record national hackathon placements, cloud certifications, or publications for Placement Cell verification."
-            actionLabel="Add Achievement"
-            onAction={openAddAchievement}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {achievements.map((ach, idx) => (
-              <SurfaceCard
-                key={ach.id}
-                tilt
-                staggerMs={40 + Math.min(idx, 6) * 45}
-                className="flex flex-col justify-between gap-4"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-                        <Award className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-                        <span className="capitalize">{ach.category}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono">{ach.achievedDate}</span>
-                        {ach.issuerAffiliation === 'kle_tech_affiliated' && (
-                          <Badge tone="info" label="KLE Tech Affiliated" />
-                        )}
-                      </div>
-                      <h3 className="mt-1 text-base font-semibold text-[var(--foreground)]">
-                        {ach.title}
-                      </h3>
-                      <p className="text-xs font-medium text-[var(--muted-foreground)]">
-                        Issued by {ach.issuer}
-                      </p>
-                      {(ach.affiliationBody || ach.credentialId) && (
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground)]">
-                          {ach.affiliationBody ?? ''}
-                          {ach.affiliationBody && ach.credentialId ? ' · ' : ''}
-                          {ach.credentialId ? `ID: ${ach.credentialId}` : ''}
+                      {proj.impactMetric && (
+                        <p className="font-mono text-xs font-medium text-[var(--foreground)]">
+                          Outcome: {proj.impactMetric}
                         </p>
                       )}
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {proj.techStack.map((tech) => (
+                          <Chip key={tech} label={tech} />
+                        ))}
+                      </div>
+
+                      {proj.verificationNote && (
+                        <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                          <span className="font-semibold text-[var(--foreground)]">
+                            {proj.verifiedByName ?? 'Placement Officer'}:
+                          </span>{' '}
+                          {proj.verificationNote}
+                        </div>
+                      )}
                     </div>
-                    <VerificationBadge status={ach.verificationStatus} />
-                  </div>
 
-                  <p className="text-sm text-[var(--muted-foreground)]">{ach.description}</p>
-
-                  {ach.verificationNote && (
-                    <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                      <span className="font-semibold text-[var(--foreground)]">
-                        {ach.verifiedByName ?? 'Placement Officer'}:
-                      </span>{' '}
-                      {ach.verificationNote}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                      <div className="flex items-center gap-3 text-xs">
+                        {proj.repoUrl && (
+                          <a
+                            href={proj.repoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+                          >
+                            Repo <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
+                        {proj.liveUrl && (
+                          <a
+                            href={proj.liveUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+                          >
+                            Demo <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => openEditProject(proj)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => setDeleteProjectTarget(proj)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
                     </div>
-                  )}
-                </div>
+                  </SurfaceCard>
+                ))}
+              </div>
+            )}
+          </section>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {ach.proofDownloadUrl && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        isLoading={loadingProofId === ach.id}
-                        leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-                        onClick={() => void handlePreviewAchievementProof(ach)}
-                      >
-                        Preview Proof
-                      </Button>
-                    )}
-                    {ach.credentialUrl && (
-                      <a
-                        href={ach.credentialUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
-                      >
-                        Credential Link <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => openEditAchievement(ach)}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                      onClick={() => setDeleteAchievementTarget(ach)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              </SurfaceCard>
-            ))}
-          </div>
-        )}
-      </section>
-        </>
+          {/* Achievements & Certifications Section */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Heading level={2}>Achievements &amp; Certifications</Heading>
+                <Text muted size="sm">
+                  Hackathon rankings, cloud certifications, publications, and student leadership credentials.
+                </Text>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={openAddAchievement}
+              >
+                Add Achievement
+              </Button>
+            </div>
+
+            {achievements.length === 0 ? (
+              <EmptyState
+                title="No achievements or certifications added yet"
+                description="Record national hackathon placements, cloud certifications, or publications for Placement Cell verification."
+                actionLabel="Add Achievement"
+                onAction={openAddAchievement}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {achievements.map((ach, idx) => (
+                  <SurfaceCard
+                    key={ach.id}
+                    tilt
+                    staggerMs={40 + Math.min(idx, 6) * 45}
+                    className="flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                            <Award className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                            <span className="capitalize">{ach.category}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono">{ach.achievedDate}</span>
+                            {ach.issuerAffiliation === 'kle_tech_affiliated' && (
+                              <Badge tone="info" label="KLE Tech Affiliated" />
+                            )}
+                          </div>
+                          <h3 className="mt-1 text-base font-semibold text-[var(--foreground)]">
+                            {ach.title}
+                          </h3>
+                          <p className="text-xs font-medium text-[var(--muted-foreground)]">
+                            Issued by {ach.issuer}
+                          </p>
+                          {(ach.affiliationBody || ach.credentialId) && (
+                            <p className="mt-0.5 font-mono text-[11px] text-[var(--muted-foreground)]">
+                              {ach.affiliationBody ?? ''}
+                              {ach.affiliationBody && ach.credentialId ? ' · ' : ''}
+                              {ach.credentialId ? `ID: ${ach.credentialId}` : ''}
+                            </p>
+                          )}
+                        </div>
+                        <VerificationBadge status={ach.verificationStatus} />
+                      </div>
+
+                      <p className="text-sm text-[var(--muted-foreground)]">{ach.description}</p>
+
+                      {ach.verificationNote && (
+                        <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                          <span className="font-semibold text-[var(--foreground)]">
+                            {ach.verifiedByName ?? 'Placement Officer'}:
+                          </span>{' '}
+                          {ach.verificationNote}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {ach.proofDownloadUrl && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            isLoading={loadingProofId === ach.id}
+                            leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+                            onClick={() => void handlePreviewAchievementProof(ach)}
+                          >
+                            Preview Proof
+                          </Button>
+                        )}
+                        {ach.credentialUrl && (
+                          <a
+                            href={ach.credentialUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
+                          >
+                            Credential Link <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => openEditAchievement(ach)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => setDeleteAchievementTarget(ach)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  </SurfaceCard>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
+
+      {/* Edit Academics & Skills Modal */}
+      <ModalDialog
+        isOpen={editProfileModalOpen}
+        onClose={closeEditProfileModal}
+        title="Edit Academic Credentials & Skills"
+        description="Updating CGPA, 10th/12th marks, or backlogs resets academic verification to Pending Review."
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={closeEditProfileModal}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="student-academic-profile-form"
+              variant="primary"
+              isLoading={updateProfileMutation.isPending}
+              leftIcon={<Save className="h-4 w-4" aria-hidden="true" />}
+            >
+              Save Academic Profile
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="student-academic-profile-form"
+          onSubmit={handleSaveProfile}
+          className="space-y-4"
+          noValidate
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Full Name"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+            <Input
+              label="University Roll Number"
+              value={profile.rollNumber}
+              disabled
+              disabledReason="Roll numbers are locked by the university registrar"
+            />
+            <Select
+              label="Department"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              options={Array.from(
+                new Set([...CAMPUS_DEPARTMENTS, department].filter(Boolean)),
+              ).map((dept) => ({ value: dept, label: dept }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="CGPA (Out of 10)"
+                type="number"
+                step="0.01"
+                required
+                value={cgpa}
+                onChange={(e) => setCgpa(e.target.value)}
+              />
+              <Input
+                label="Active Backlogs"
+                type="number"
+                min="0"
+                max="15"
+                required
+                value={activeBacklogs}
+                onChange={(e) => setActiveBacklogs(e.target.value)}
+              />
+            </div>
+            <Input
+              label="10th Percentage (%)"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              required
+              value={tenthPercentage}
+              onChange={(e) => setTenthPercentage(e.target.value)}
+            />
+            <Input
+              label="12th / Diploma Percentage (%)"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              required
+              value={twelfthPercentage}
+              onChange={(e) => setTwelfthPercentage(e.target.value)}
+            />
+            <Input
+              label="Phone Number"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 98204 51230"
+            />
+            <Input
+              label="External Resume URL (Optional)"
+              type="url"
+              value={resumeUrl}
+              onChange={(e) => setResumeUrl(e.target.value)}
+              placeholder="https://portfolio.placify.edu.in/student-cv.pdf"
+            />
+            <div className="sm:col-span-2">
+              <Input
+                label="External Transcript URL (Optional)"
+                type="url"
+                value={transcriptUrl}
+                onChange={(e) => setTranscriptUrl(e.target.value)}
+                placeholder="https://records.placify.edu.in/transcripts/..."
+              />
+            </div>
+          </div>
+
+          <Input
+            label="Technical Skills (comma-separated)"
+            value={skillsInput}
+            onChange={(e) => setSkillsInput(e.target.value)}
+            hint="Matched automatically against drive eligibility & skill-gap checklists."
+          />
+
+          <Textarea
+            label="Career Summary"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            error={formError ?? undefined}
+          />
+        </form>
+      </ModalDialog>
 
       {/* Project Modal */}
       <ModalDialog

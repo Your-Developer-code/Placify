@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   departmentMatches,
@@ -36,7 +37,7 @@ import {
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../errors.ts';
 import { logger } from '../logger.ts';
 import { hashPassword } from '../password.ts';
-import { getScorecardsByInterviewIds } from './enhancements-repository.ts';
+import { getInterviewFeedbackArtifactsByIds } from './enhancements-repository.ts';
 
 export function computeProfileCompletion(
   profile: StudentProfile,
@@ -471,6 +472,7 @@ export async function listInterviews(options?: {
   restrictCompanyName?: string;
   departmentScope?: string | null;
   applicationId?: number;
+  hideScorecard?: boolean;
 }): Promise<InterviewRecord[]> {
   try {
     const conditions = [];
@@ -501,7 +503,7 @@ export async function listInterviews(options?: {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(interviews.scheduledAt);
 
-    const scorecardMap = await getScorecardsByInterviewIds(rows.map((r) => r.interview.id));
+    const artifacts = await getInterviewFeedbackArtifactsByIds(rows.map((r) => r.interview.id));
 
     return rows.map((row) => ({
       id: row.interview.id,
@@ -520,8 +522,11 @@ export async function listInterviews(options?: {
       locationOrLink: row.interview.locationOrLink,
       interviewerName: row.interview.interviewerName,
       status: row.interview.status,
+      rescheduleCount: row.interview.rescheduleCount ?? 0,
       notes: row.interview.notes,
-      scorecard: scorecardMap.get(row.interview.id) ?? null,
+      scorecard: options?.hideScorecard ? null : (artifacts.scorecards.get(row.interview.id) ?? null),
+      releasedFeedback: artifacts.releasedFeedback.get(row.interview.id) ?? null,
+      appeal: artifacts.appeals.get(row.interview.id) ?? null,
       createdAt: row.interview.createdAt.toISOString(),
       updatedAt: row.interview.updatedAt.toISOString(),
     }));
@@ -531,7 +536,10 @@ export async function listInterviews(options?: {
   }
 }
 
-export async function getInterviewById(interviewId: number): Promise<InterviewRecord | null> {
+export async function getInterviewById(
+  interviewId: number,
+  options?: { hideScorecard?: boolean },
+): Promise<InterviewRecord | null> {
   try {
     const rows = await db
       .select({
@@ -549,7 +557,7 @@ export async function getInterviewById(interviewId: number): Promise<InterviewRe
 
     const row = rows[0];
     if (!row) return null;
-    const scorecardMap = await getScorecardsByInterviewIds([row.interview.id]);
+    const artifacts = await getInterviewFeedbackArtifactsByIds([row.interview.id]);
 
     return {
       id: row.interview.id,
@@ -568,8 +576,11 @@ export async function getInterviewById(interviewId: number): Promise<InterviewRe
       locationOrLink: row.interview.locationOrLink,
       interviewerName: row.interview.interviewerName,
       status: row.interview.status,
+      rescheduleCount: row.interview.rescheduleCount ?? 0,
       notes: row.interview.notes,
-      scorecard: scorecardMap.get(row.interview.id) ?? null,
+      scorecard: options?.hideScorecard ? null : (artifacts.scorecards.get(row.interview.id) ?? null),
+      releasedFeedback: artifacts.releasedFeedback.get(row.interview.id) ?? null,
+      appeal: artifacts.appeals.get(row.interview.id) ?? null,
       createdAt: row.interview.createdAt.toISOString(),
       updatedAt: row.interview.updatedAt.toISOString(),
     };
@@ -636,12 +647,16 @@ export async function insertInterviewRecord(params: {
 export async function updateInterviewStatusRecord(
   interviewId: number,
   input: UpdateInterviewStatusInput,
+  options?: { incrementRescheduleCount?: boolean; hideScorecard?: boolean },
 ): Promise<InterviewRecord> {
   try {
-    const updatePayload: Partial<typeof interviews.$inferInsert> = {
+    const updatePayload: Record<string, unknown> = {
       status: input.status,
       updatedAt: new Date(),
     };
+    if (options?.incrementRescheduleCount) {
+      updatePayload.rescheduleCount = sql`${interviews.rescheduleCount} + 1`;
+    }
     if (input.notes !== undefined) {
       updatePayload.notes = input.notes.trim() || null;
     }
@@ -667,7 +682,7 @@ export async function updateInterviewStatusRecord(
 
     const updated = await db
       .update(interviews)
-      .set(updatePayload)
+      .set(updatePayload as Partial<typeof interviews.$inferInsert>)
       .where(eq(interviews.id, interviewId))
       .returning();
 
@@ -675,7 +690,7 @@ export async function updateInterviewStatusRecord(
       throw new NotFoundError('Interview slot not found');
     }
 
-    const hydrated = await getInterviewById(interviewId);
+    const hydrated = await getInterviewById(interviewId, { hideScorecard: options?.hideScorecard });
     if (!hydrated) {
       throw new NotFoundError('Interview slot not found');
     }
@@ -818,14 +833,15 @@ export async function bulkImportStudentsFromCsv(params: {
         continue;
       }
 
-      const uid = `cf-csv-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
+      const uid = `cf-csv-${Date.now()}-${i}-${crypto.randomBytes(3).toString('hex')}`;
+      const tempPassword = crypto.randomBytes(9).toString('base64url');
       const insertedUsers = await db
         .insert(users)
         .values({
           uid,
           email,
           fullName,
-          passwordHash: hashPassword('Placify@2026'),
+          passwordHash: hashPassword(tempPassword),
           role: 'student',
           avatarUrl: null,
         })
@@ -851,10 +867,11 @@ export async function bulkImportStudentsFromCsv(params: {
 
       await db.insert(privacyConsents).values({
         userId: userRow.id,
-        analyticsOptIn: true,
-        employerSharingOptIn: true,
-        communicationsOptIn: true,
-        policyVersion: '2026.1',
+        analyticsOptIn: false,
+        employerSharingOptIn: false,
+        communicationsOptIn: false,
+        aiProcessingOptIn: false,
+        policyVersion: '2027.1',
       });
 
       importedCount += 1;

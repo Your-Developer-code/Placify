@@ -361,6 +361,13 @@ export interface VerifiedStudentDossier {
   verifiedAchievementCount: number;
   profileCompletion: ProfileCompletionBreakdown;
   placementEligibilityFlag?: TalentPlacementFlag;
+  verifiedPrepSkills?: Array<{
+    skill: string;
+    milestoneTitle: string;
+    evidenceKind: 'link' | 'certificate' | 'note';
+    verifiedAt: string;
+    verificationNote: string | null;
+  }>;
 }
 
 export const ctcBreakdownSchema = z.object({
@@ -740,6 +747,20 @@ export interface PastAnalyticsSummary {
   unpublishedPackageDrivesCount?: number;
 }
 
+export const applicationEligibilitySnapshotSchema = z.object({
+  evaluatedAt: z.string(),
+  cgpa: z.number(),
+  tenthPercentage: z.number(),
+  twelfthPercentage: z.number(),
+  activeBacklogs: z.number().int(),
+  academicVerificationStatus: z.string(),
+  openDiscrepancyCount: z.number().int(),
+  minCgpaRequired: z.number(),
+  maxBacklogsAllowed: z.number().int(),
+  eligible: z.boolean(),
+});
+export type ApplicationEligibilitySnapshot = z.infer<typeof applicationEligibilitySnapshotSchema>;
+
 export const applicationRecordSchema = z.object({
   id: z.number().int(),
   studentId: z.number().int(),
@@ -755,6 +776,7 @@ export const applicationRecordSchema = z.object({
   coverNote: z.string().nullable(),
   resumeSnapshot: z.string().nullable(),
   staffNotes: z.string().nullable(),
+  eligibilitySnapshot: applicationEligibilitySnapshotSchema.nullable().optional(),
   appliedAt: z.string(),
   updatedAt: z.string(),
 });
@@ -818,6 +840,43 @@ export interface InterviewConflictDetail {
   durationMinutes: number;
 }
 
+export const releasedInterviewFeedbackSchema = z.object({
+  releasedTags: z.array(z.string()),
+  studentVisibleSummary: z.string().nullable(),
+  releasedAt: z.string(),
+});
+export type ReleasedInterviewFeedback = z.infer<typeof releasedInterviewFeedbackSchema>;
+
+export const feedbackAppealRecordSchema = z.object({
+  id: z.number().int(),
+  interviewId: z.number().int(),
+  studentId: z.number().int(),
+  reason: z.string(),
+  status: z.enum(['pending', 'resolved_accepted', 'resolved_dismissed']),
+  officerNote: z.string().nullable(),
+  resolvedByName: z.string().nullable(),
+  createdAt: z.string(),
+  resolvedAt: z.string().nullable(),
+});
+export type FeedbackAppealRecord = z.infer<typeof feedbackAppealRecordSchema>;
+
+export const releaseInterviewFeedbackSchema = z.object({
+  releasedTags: z.array(z.string().trim().min(1).max(60)).min(1, 'Select at least one skill focus tag').max(8),
+  studentVisibleSummary: z.string().trim().min(10, 'Provide constructive student-visible feedback (min 10 chars)').max(800),
+});
+export type ReleaseInterviewFeedbackInput = z.infer<typeof releaseInterviewFeedbackSchema>;
+
+export const createFeedbackAppealSchema = z.object({
+  reason: z.string().trim().min(12, 'Explain what should be reviewed (minimum 12 characters)').max(1000),
+});
+export type CreateFeedbackAppealInput = z.infer<typeof createFeedbackAppealSchema>;
+
+export const resolveFeedbackAppealSchema = z.object({
+  status: z.enum(['resolved_accepted', 'resolved_dismissed']),
+  officerNote: z.string().trim().min(8, 'Provide a clear placement cell resolution note (min 8 chars)').max(600),
+});
+export type ResolveFeedbackAppealInput = z.infer<typeof resolveFeedbackAppealSchema>;
+
 export const interviewRecordSchema = z.object({
   id: z.number().int(),
   applicationId: z.number().int(),
@@ -835,8 +894,11 @@ export const interviewRecordSchema = z.object({
   locationOrLink: z.string(),
   interviewerName: z.string(),
   status: z.enum(INTERVIEW_STATUSES),
+  rescheduleCount: z.number().int().optional(),
   notes: z.string().nullable(),
   scorecard: interviewScorecardSchema.nullable().optional(),
+  releasedFeedback: releasedInterviewFeedbackSchema.nullable().optional(),
+  appeal: feedbackAppealRecordSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -895,6 +957,9 @@ export const offerRecordSchema = z.object({
   location: z.string(),
   status: z.enum(OFFER_STATUSES),
   issuedAt: z.string(),
+  expiresAt: z.string().nullable().optional(),
+  extensionCount: z.number().int().optional(),
+  lastExtensionReason: z.string().nullable().optional(),
   respondedAt: z.string().nullable(),
   letterReference: z.string().optional(),
   ctcBreakdownSnapshot: ctcBreakdownSchema.nullable().optional(),
@@ -926,6 +991,12 @@ export const updateOfferStatusSchema = z.object({
   status: z.enum(OFFER_STATUSES),
 });
 export type UpdateOfferStatusInput = z.infer<typeof updateOfferStatusSchema>;
+
+export const extendOfferValiditySchema = z.object({
+  extendDays: z.coerce.number().int().min(1).max(30),
+  reason: z.string().trim().min(8, 'Provide a reason for extending offer validity (min 8 chars)').max(400),
+});
+export type ExtendOfferValidityInput = z.infer<typeof extendOfferValiditySchema>;
 
 export const candidateShortlistSchema = z.object({
   id: z.number().int(),
@@ -1056,6 +1127,7 @@ export const privacyConsentSchema = z.object({
   analyticsOptIn: z.boolean(),
   employerSharingOptIn: z.boolean(),
   communicationsOptIn: z.boolean(),
+  aiProcessingOptIn: z.boolean(),
   policyVersion: z.string(),
   updatedAt: z.string(),
 });
@@ -1065,6 +1137,7 @@ export const updatePrivacyConsentSchema = z.object({
   analyticsOptIn: z.boolean(),
   employerSharingOptIn: z.boolean(),
   communicationsOptIn: z.boolean(),
+  aiProcessingOptIn: z.boolean().optional(),
 });
 export type UpdatePrivacyConsentInput = z.infer<typeof updatePrivacyConsentSchema>;
 
@@ -1594,6 +1667,8 @@ export const platformSettingsSchema = z.object({
   enableStudentSelfSignup: z.boolean(),
   enableRecruiterInvites: z.boolean(),
   maintenanceBanner: z.string().nullable(),
+  interviewRescheduleCutoffHours: z.number().int().optional(),
+  offerValidityDays: z.number().int().optional(),
   updatedByName: z.string().nullable(),
   updatedAt: z.string(),
 });
@@ -1604,6 +1679,8 @@ export interface PlatformPublicConfig {
   enableStudentSelfSignup: boolean;
   enableRecruiterInvites: boolean;
   maintenanceBanner: string | null;
+  interviewRescheduleCutoffHours?: number;
+  offerValidityDays?: number;
 }
 
 export const updatePlatformSettingsSchema = z.object({
@@ -1611,6 +1688,8 @@ export const updatePlatformSettingsSchema = z.object({
   enableStudentSelfSignup: z.boolean().optional(),
   enableRecruiterInvites: z.boolean().optional(),
   maintenanceBanner: z.string().max(320).nullable().optional(),
+  interviewRescheduleCutoffHours: z.coerce.number().int().min(0).max(168).optional(),
+  offerValidityDays: z.coerce.number().int().min(1).max(60).optional(),
 });
 export type UpdatePlatformSettingsInput = z.infer<typeof updatePlatformSettingsSchema>;
 

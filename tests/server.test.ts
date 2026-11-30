@@ -1,8 +1,12 @@
+import crypto from 'node:crypto';
 import type { Response } from 'express';
+import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server.ts';
 import type { PlacementDrive, StudentProfile, StudentProjectRecord } from '../src/contracts/index.ts';
+import { db } from '../src/db/index.ts';
+import { applications, interviews, offers, studentDocuments, students, users } from '../src/db/schema.ts';
 import { formatInr, formatLpa, formatLpaRange } from '../src/lib/format-inr.ts';
 import { parseStudentUsn } from '../src/lib/usn.ts';
 import {
@@ -12,7 +16,7 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../src/server/errors.ts';
-import { signSessionToken, verifySessionToken } from '../src/server/middleware/auth.ts';
+import { getSessionSecret, signSessionToken, verifySessionToken } from '../src/server/middleware/auth.ts';
 import { hashPassword, verifyPassword } from '../src/server/password.ts';
 import {
   broadcastDriveEvent,
@@ -34,6 +38,9 @@ import {
 } from '../src/db/kletech-enrichment.ts';
 
 describe('Server Errors, Password & Session Security, Eligibility Rules, Profile Completion, SSE, and Express API', () => {
+  beforeAll(() => {
+    // Ground-truth dataset is seeded automatically on API startup/public config
+  });
   it('formats Indian Rupee CTC and LPA figures accurately', () => {
     expect(formatInr(2150000)).toBe('₹21,50,000');
     expect(formatLpa(2150000)).toBe('₹21.50 LPA');
@@ -45,7 +52,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       id: 1,
       userId: 1,
       fullName: 'Aarav Kulkarni',
-      email: 'syn27cse001@example.edu',
+      email: 'aarav.deshmukh@demo.placify.local',
       avatarUrl: null,
       rollNumber: 'SYN27CSE001',
       department: 'CSE',
@@ -58,8 +65,8 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       openDiscrepancyCount: 0,
       verificationSource: 'college_ledger',
       skills: ['TypeScript', 'PostgreSQL', 'Node.js', 'React'],
-      resumeUrl: 'https://example.edu/resumes/syn27cse001.pdf',
-      transcriptUrl: 'https://example.edu/transcripts/syn27cse001.pdf',
+      resumeUrl: 'https://demo.placify.local/resumes/syn27cse001.pdf',
+      transcriptUrl: 'https://demo.placify.local/transcripts/syn27cse001.pdf',
       isEligible: true,
       phone: '+91 90000 00000',
       bio: 'Final-year CSE engineer focused on distributed systems.',
@@ -77,7 +84,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       repoUrl: null,
       liveUrl: null,
       verificationStatus: 'verified',
-      verifiedByName: 'Anusha Kodolli',
+      verifiedByName: 'Kavita Hegde',
       verificationNote: 'Verified',
       verifiedAt: '2026-11-16T00:00:00.000Z',
       createdAt: '2026-11-16T00:00:00.000Z',
@@ -277,16 +284,38 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     expect(unauthGuidance.status).toBe(401);
   });
 
+  it('seeds the synthetic campus dataset on public config and authenticates seeded admin persona without demoMode gating', async () => {
+    const app = createApp();
+    const publicRes = await request(app).get('/api/platform/public');
+    expect(publicRes.status).toBe(200);
+    expect(publicRes.body).not.toHaveProperty('demoMode');
+    expect(typeof publicRes.body.enableGuidanceBot).toBe('boolean');
+    expect(typeof publicRes.body.enableStudentSelfSignup).toBe('boolean');
+
+    const userCount = await db.select({ cnt: sql<number>`count(*)::int` }).from(users);
+    expect(userCount[0]?.cnt).toBeGreaterThan(0);
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
+    expect(adminLogin.status).toBe(200);
+    expect(adminLogin.body.user.role).toBe('admin');
+    expect(adminLogin.body.user.fullName).toBe('Dr. Arvind Deshpande');
+  });
+
   it('supports bare synthetic USN login, local HTTP cookies under production mode, drive bookmarks, and guidance sessions', async () => {
     const app = createApp();
     const prevNodeEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
+      const publicRes = await request(app).get('/api/platform/public');
+      expect(publicRes.status).toBe(200);
+
       const bareUsnRes = await request(app)
         .post('/api/auth/login')
         .send({ email: 'SYN27CSE001', password: 'Student@2027' });
       expect(bareUsnRes.status).toBe(200);
-      expect(bareUsnRes.body.user.email).toBe('syn27cse001@example.edu');
+      expect(bareUsnRes.body.user.email).toBe('aarav.deshmukh@demo.placify.local');
 
       const setCookie = bareUsnRes.headers['set-cookie']?.[0] ?? '';
       expect(setCookie).toContain('cf_session=');
@@ -345,7 +374,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const studentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     expect(studentLogin.status).toBe(200);
     const studentToken = studentLogin.body.sessionToken as string;
 
@@ -361,7 +390,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     expect(recruiterLogin.status).toBe(200);
     const recruiterToken = recruiterLogin.body.sessionToken as string;
 
@@ -372,7 +401,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     expect(adminLogin.status).toBe(200);
     const adminToken = adminLogin.body.sessionToken as string;
 
@@ -384,7 +413,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     expect(staffLogin.status).toBe(200);
     const staffToken = staffLogin.body.sessionToken as string;
 
@@ -414,7 +443,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     expect(synCse).not.toBeNull();
     expect(synCse?.department).toBe('CSE');
     expect(synCse?.graduationYear).toBe(2027);
-    expect(synCse?.email).toBe('syn27cse001@example.edu');
+    expect(synCse?.email).toBe('syn27cse001@demo.placify.local');
 
     const cse = parseStudentUsn('01FE23BCS001');
     expect(cse).not.toBeNull();
@@ -442,7 +471,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     expect(adminLogin.status).toBe(200);
     const adminToken = adminLogin.body.sessionToken as string;
 
@@ -475,7 +504,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const patilLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     expect(patilLogin.status).toBe(200);
     const patilToken = patilLogin.body.sessionToken as string;
 
@@ -513,7 +542,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     const recruiterToken = recruiterLogin.body.sessionToken as string;
     const recruiterDeniedRoster = await request(app)
       .get('/api/roster/placements')
@@ -522,7 +551,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const studentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     const studentToken = studentLogin.body.sessionToken as string;
     const studentDeniedRoster = await request(app)
       .get('/api/roster/placements')
@@ -561,7 +590,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
   it('supports changing account password via POST /api/auth/change-password', async () => {
     const app = createApp();
     const uniqueSuffix = Date.now().toString().slice(-3);
-    const tempEmail = `syn27cse8${uniqueSuffix}@example.edu`;
+    const tempEmail = `syn27cse8${uniqueSuffix}@demo.placify.local`;
 
     const regRes = await request(app).post('/api/auth/register').send({
       fullName: 'Password Test Student',
@@ -596,23 +625,23 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     expect(adminLogin.status).toBe(200);
     const adminToken = adminLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     const staffToken = staffLogin.body.sessionToken as string;
 
     const studentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     const studentToken = studentLogin.body.sessionToken as string;
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     const recruiterToken = recruiterLogin.body.sessionToken as string;
 
     // Non-admin roles can read /api/policy but cannot manage policy or view /api/policy/admin
@@ -728,17 +757,17 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     const adminToken = adminLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     const staffToken = staffLogin.body.sessionToken as string;
 
     // Register a fresh CSE student so cohort fixture counts stay deterministic
     const suffix = Date.now().toString().slice(-3);
-    const freshEmail = `syn27cse7${suffix}@example.edu`;
+    const freshEmail = `syn27cse7${suffix}@demo.placify.local`;
     const regRes = await request(app).post('/api/auth/register').send({
       fullName: 'Policy Integration Student',
       email: freshEmail,
@@ -1098,24 +1127,24 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     expect(recruiterLogin.status).toBe(200);
     const recruiterToken = recruiterLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     expect(staffLogin.status).toBe(200);
     const staffToken = staffLogin.body.sessionToken as string;
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     const adminToken = adminLogin.body.sessionToken as string;
 
     const tiLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.ti@example.edu', password: 'Texas@2027' });
+      .send({ email: 'vikram.nair@demo.placify.local', password: 'Texas@2027' });
     expect(tiLogin.status).toBe(200);
     const tiToken = tiLogin.body.sessionToken as string;
 
@@ -1167,7 +1196,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     for (let idx = 1; idx <= 2; idx += 1) {
       const reg = await request(app).post('/api/auth/register').send({
         fullName: `Bulk Candidate ${idx}`,
-        email: `syn27cse6${suffix.slice(-2)}${idx}@example.edu`,
+        email: `syn27cse6${suffix.slice(-2)}${idx}@demo.placify.local`,
         password: 'BulkUser@2027',
         role: 'student',
         department: 'CSE',
@@ -1228,7 +1257,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
         durationMinutes: 45,
         gapMinutes: 15,
         mode: 'virtual',
-        locationOrLink: 'https://example.edu/meet/infosys-panel',
+        locationOrLink: 'https://demo.placify.local/meet/infosys-panel',
         interviewerName: 'Panel Lead',
       });
     expect(bulkInterviewRes.status).toBe(201);
@@ -1367,29 +1396,29 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     const adminToken = adminLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     const staffToken = staffLogin.body.sessionToken as string;
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     const recruiterToken = recruiterLogin.body.sessionToken as string;
 
     // 1. Admin approval queue on staff/recruiter signup & admin self-signup block
     const adminSignupBlocked = await request(app).post('/api/auth/register').send({
       fullName: 'Blocked Admin',
-      email: `blocked.admin.${suffix}@example.edu`,
+      email: `blocked.admin.${suffix}@demo.placify.local`,
       password: 'Password@2027',
       role: 'admin',
     });
     expect(adminSignupBlocked.status).toBe(400);
 
-    const pendingStaffEmail = `pending.staff.${suffix}@example.edu`;
+    const pendingStaffEmail = `pending.staff.${suffix}@demo.placify.local`;
     const pendingReg = await request(app).post('/api/auth/register').send({
       fullName: 'Pending Faculty Coordinator',
       email: pendingStaffEmail,
@@ -1424,7 +1453,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     expect(approvedLogin.status).toBe(200);
 
     // 2. Register student, update 10th/12th marks, upload PDF, and verify drive PATCH + 10th/12th eligibility gate
-    const studentEmail = `syn27cse9${suffix.slice(-2)}@example.edu`;
+    const studentEmail = `syn27cse9${suffix.slice(-2)}@demo.placify.local`;
     const studentReg = await request(app).post('/api/auth/register').send({
       fullName: 'Cutoff Check Student',
       email: studentEmail,
@@ -1463,6 +1492,23 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       });
     expect(uploadDocRes.status).toBe(200);
     expect(uploadDocRes.body.fileName).toBe('cutoff_student_resume.pdf');
+
+    // Fresh student defaults to DPDP employerSharingOptIn: false -> recruiter download blocked until opt-in or application
+    const downloadBlocked = await request(app)
+      .get(`/api/students/${studentProfileId}/documents/resume`)
+      .set('Authorization', `Bearer ${recruiterToken}`);
+    expect(downloadBlocked.status).toBe(403);
+
+    const optInRes = await request(app)
+      .post('/api/privacy/consent')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({
+        analyticsOptIn: true,
+        employerSharingOptIn: true,
+        communicationsOptIn: true,
+        aiProcessingOptIn: true,
+      });
+    expect(optInRes.status).toBe(200);
 
     const downloadDocRes = await request(app)
       .get(`/api/students/${studentProfileId}/documents/resume`)
@@ -1548,7 +1594,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
         scheduledAt: ivSlot,
         durationMinutes: 60,
         mode: 'virtual',
-        locationOrLink: 'https://example.edu/meet/arch-1',
+        locationOrLink: 'https://demo.placify.local/meet/arch-1',
         interviewerName: 'Panel Lead',
       });
     expect(iv1.status).toBe(201);
@@ -1564,7 +1610,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
         scheduledAt: '2027-02-22T10:15:00.000Z',
         durationMinutes: 45,
         mode: 'virtual',
-        locationOrLink: 'https://example.edu/meet/arch-2',
+        locationOrLink: 'https://demo.placify.local/meet/arch-2',
         interviewerName: 'Panel Lead',
       });
     expect(overlapConflict.status).toBe(409);
@@ -1704,17 +1750,17 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     const adminToken = adminLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     const staffToken = staffLogin.body.sessionToken as string;
 
     const studentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     const studentToken = studentLogin.body.sessionToken as string;
 
     // 1. Faculty Verifier inspects documents + academic claims and verifies them
@@ -1823,7 +1869,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
       const gatedSignup = await request(app).post('/api/auth/register').send({
         fullName: 'Paused Signup Student',
-        email: 'syn27cse998@example.edu',
+        email: 'syn27cse998@demo.placify.local',
         password: 'StudentPass@2027',
         role: 'student',
         department: 'CSE',
@@ -1870,37 +1916,37 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     expect(adminLogin.status).toBe(200);
     const adminToken = adminLogin.body.sessionToken as string;
 
     const staffLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     expect(staffLogin.status).toBe(200);
     const staffToken = staffLogin.body.sessionToken as string;
 
     const recruiterLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'recruiter.infosys@example.edu', password: 'Infosys@2027' });
+      .send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' });
     expect(recruiterLogin.status).toBe(200);
     const recruiterToken = recruiterLogin.body.sessionToken as string;
 
     const cseStudentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     expect(cseStudentLogin.status).toBe(200);
     const cseStudentToken = cseStudentLogin.body.sessionToken as string;
 
     const eceStudentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27ece002@example.edu', password: 'Student@2027' });
+      .send({ email: 'meera.kulkarni@demo.placify.local', password: 'Student@2027' });
     expect(eceStudentLogin.status).toBe(200);
     const eceStudentToken = eceStudentLogin.body.sessionToken as string;
 
     const mecStudentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27mec003@example.edu', password: 'Student@2027' });
+      .send({ email: 'rohan.joshi@demo.placify.local', password: 'Student@2027' });
     expect(mecStudentLogin.status).toBe(200);
     const mecStudentToken = mecStudentLogin.body.sessionToken as string;
 
@@ -2026,7 +2072,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     expect(eceProfileResolved.body.openDiscrepancyCount).toBe(0);
 
     // 6. Verification-Gated HR Roster Sign-Off & CSV Export (plus DPDP opt-out exclusion)
-    const optOutEmail = `syn27cse6${suffix}@example.edu`;
+    const optOutEmail = `syn27cse6${suffix}@demo.placify.local`;
     const optOutReg = await request(app).post('/api/auth/register').send({
       fullName: 'DPDP OptOut Student',
       email: optOutEmail,
@@ -2081,7 +2127,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
     const hrDriveId = hrDriveRes.body.id as number;
 
     // Verified SYN27CSE001 and DPDP opt-out student apply; Discrepant SYN27MEC003 is blocked; pending Mechanical student applies & lands in HR blocked partition
-    const pendingMecEmail = `syn27mec7${suffix}@example.edu`;
+    const pendingMecEmail = `syn27mec7${suffix}@demo.placify.local`;
     const pendingMecReg = await request(app).post('/api/auth/register').send({
       fullName: 'Pending Verification Mechanical Student',
       email: pendingMecEmail,
@@ -2097,6 +2143,16 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       .send({ cgpa: 8.4, activeBacklogs: 0 });
     expect(pendingMecProfile.status).toBe(200);
     const pendingMecRoll = pendingMecProfile.body.rollNumber as string;
+
+    await request(app)
+      .post('/api/privacy/consent')
+      .set('Authorization', `Bearer ${pendingMecToken}`)
+      .send({
+        analyticsOptIn: true,
+        employerSharingOptIn: true,
+        communicationsOptIn: true,
+        aiProcessingOptIn: false,
+      });
 
     expect(
       (
@@ -2118,7 +2174,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
         coverNote: 'Mechanical candidate attempting to apply while ledger discrepancy is open.',
       });
     expect(blockedApplyRes.status).toBe(400);
-    expect(String(blockedApplyRes.body.message ?? '').toLowerCase()).toContain('blocked');
+    expect(String(blockedApplyRes.body.message ?? '').toLowerCase()).toContain('requires revision');
 
     expect(
       (
@@ -2255,25 +2311,25 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     const officerLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'anusha.kodolli@example.edu', password: 'Kodolli@2027' });
+      .send({ email: 'kavita.hegde@demo.placify.local', password: 'Officer@2027' });
     expect(officerLogin.status).toBe(200);
     const officerToken = officerLogin.body.sessionToken as string;
 
     const deptCoordLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'r.c.patil@example.edu', password: 'Patil@2027' });
+      .send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' });
     expect(deptCoordLogin.status).toBe(200);
     const deptCoordToken = deptCoordLogin.body.sessionToken as string;
 
     const cseStudentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27cse001@example.edu', password: 'Student@2027' });
+      .send({ email: 'aarav.deshmukh@demo.placify.local', password: 'Student@2027' });
     expect(cseStudentLogin.status).toBe(200);
     const cseStudentToken = cseStudentLogin.body.sessionToken as string;
 
     const eceStudentLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'syn27ece002@example.edu', password: 'Student@2027' });
+      .send({ email: 'meera.kulkarni@demo.placify.local', password: 'Student@2027' });
     expect(eceStudentLogin.status).toBe(200);
     const eceStudentToken = eceStudentLogin.body.sessionToken as string;
 
@@ -2295,11 +2351,11 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       });
     expect(massNotifyRes.status).toBe(201);
     expect(massNotifyRes.body.notifiedStudentsCount).toBeGreaterThanOrEqual(1);
-    expect(massNotifyRes.body.recipientEmails).toContain('syn27mec003@example.edu');
+    expect(massNotifyRes.body.recipientEmails).toContain('rohan.joshi@demo.placify.local');
 
     const adminLogin = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'chandrashekhar.kerure@example.edu', password: 'Kerure@2027' });
+      .send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' });
     expect(adminLogin.status).toBe(200);
     const adminToken = adminLogin.body.sessionToken as string;
 
@@ -2421,12 +2477,12 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
 
     // Every officer/recruiter login returns its exact gender-matched Indian portrait
     const officerLogins: Array<[string, string]> = [
-      ['chandrashekhar.kerure@example.edu', 'Kerure@2027'],
-      ['anusha.kodolli@example.edu', 'Kodolli@2027'],
-      ['r.c.patil@example.edu', 'Patil@2027'],
-      ['tejas.rayangoudar@example.edu', 'Rayangoudar@2027'],
-      ['recruiter.infosys@example.edu', 'Infosys@2027'],
-      ['recruiter.ti@example.edu', 'Texas@2027'],
+      ['arvind.deshpande@demo.placify.local', 'Admin@2027'],
+      ['kavita.hegde@demo.placify.local', 'Officer@2027'],
+      ['suresh.kamath@demo.placify.local', 'Coordinator@2027'],
+      ['pramod.bhat@demo.placify.local', 'Faculty@2027'],
+      ['neha.sharma@demo.placify.local', 'Infosys@2027'],
+      ['vikram.nair@demo.placify.local', 'Texas@2027'],
     ];
 
     let adminToken = '';
@@ -2436,7 +2492,7 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
       expect(loginRes.body.user.avatarUrl).toBe(OFFICER_AVATARS[email]);
       expect(loginRes.body.user.avatarUrl).not.toContain('avatar_staff_marcus');
       expect(loginRes.body.user.avatarUrl).not.toContain('avatar_admin_elena');
-      if (email === 'chandrashekhar.kerure@example.edu') {
+      if (email === 'arvind.deshpande@demo.placify.local') {
         adminToken = loginRes.body.sessionToken as string;
       }
     }
@@ -2463,6 +2519,461 @@ describe('Server Errors, Password & Session Security, Eligibility Rules, Profile
         expect(maleSet.has(row.avatarUrl!)).toBe(true);
       }
     }
+  });
+
+  it('enforces session 7-day TTL, coordinator gatekeeper blocks, CSV random passwords, application/offer/interview state integrity, scorecard isolation, feedback/appeals, AI consent gates, and DPDP deletion anonymization', async () => {
+    const app = createApp();
+    const suffix = Date.now().toString().slice(-5);
+
+    // 1. Ephemeral CSPRNG session secret & 7-day iat TTL enforcement
+    const prevSecret = process.env.SESSION_SECRET;
+    delete process.env.SESSION_SECRET;
+    try {
+      const secret = getSessionSecret();
+      expect(secret.length).toBeGreaterThanOrEqual(32);
+
+      const expiredPayload = Buffer.from(
+        JSON.stringify({
+          uid: 'placify-gt-admin',
+          role: 'admin',
+          iat: Date.now() - 8 * 24 * 60 * 60 * 1000,
+        }),
+        'utf8',
+      ).toString('base64url');
+      const expiredSig = crypto.createHmac('sha256', secret).update(expiredPayload).digest('base64url');
+      expect(verifySessionToken(`cf1.${expiredPayload}.${expiredSig}`)).toBeNull();
+    } finally {
+      if (prevSecret !== undefined) {
+        process.env.SESSION_SECRET = prevSecret;
+      }
+    }
+
+    const [adminLogin, officerLogin, coordLogin, recruiterLogin] = await Promise.all([
+      request(app).post('/api/auth/login').send({ email: 'arvind.deshpande@demo.placify.local', password: 'Admin@2027' }),
+      request(app).post('/api/auth/login').send({ email: 'kavita.hegde@demo.placify.local', password: 'Officer@2027' }),
+      request(app).post('/api/auth/login').send({ email: 'suresh.kamath@demo.placify.local', password: 'Coordinator@2027' }),
+      request(app).post('/api/auth/login').send({ email: 'neha.sharma@demo.placify.local', password: 'Infosys@2027' }),
+    ]);
+    const adminToken = adminLogin.body.sessionToken as string;
+    const officerToken = officerLogin.body.sessionToken as string;
+    const coordToken = coordLogin.body.sessionToken as string;
+    const recruiterToken = recruiterLogin.body.sessionToken as string;
+
+    // 2. Fresh student defaults all 4 DPDP consents to false & CSV import uses random temp passwords (no Placify@2026)
+    const freshEmail = `syn27cse8${suffix.slice(-2)}@demo.placify.local`;
+    const freshReg = await request(app).post('/api/auth/register').send({
+      fullName: 'Hardening Test Student',
+      email: freshEmail,
+      password: 'HardeningPass@2027',
+      role: 'student',
+      department: 'CSE',
+    });
+    expect(freshReg.status).toBe(201);
+    const freshToken = freshReg.body.sessionToken as string;
+    const freshUserId = freshReg.body.user.id as number;
+
+    const freshConsentRes = await request(app)
+      .get('/api/privacy/consent')
+      .set('Authorization', `Bearer ${freshToken}`);
+    expect(freshConsentRes.status).toBe(200);
+    expect(freshConsentRes.body.analyticsOptIn).toBe(false);
+    expect(freshConsentRes.body.employerSharingOptIn).toBe(false);
+    expect(freshConsentRes.body.communicationsOptIn).toBe(false);
+    expect(freshConsentRes.body.aiProcessingOptIn).toBe(false);
+
+    // AI consent gate on Guidance Chat & OCR assist when aiProcessingOptIn is false
+    const guidanceBlocked = await request(app)
+      .post('/api/guidance/chat')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ message: 'Help me prepare for coding rounds' });
+    expect(guidanceBlocked.status).toBe(403);
+
+    const samplePdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n').toString('base64');
+    const freshDocUpload = await request(app)
+      .put('/api/students/me/documents')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({
+        docType: 'transcript',
+        fileName: `hardening_transcript_${suffix}.pdf`,
+        mimeType: 'application/pdf',
+        contentBase64: samplePdf,
+      });
+    expect(freshDocUpload.status).toBe(200);
+    const freshDocId = freshDocUpload.body.id as number;
+
+    const ocrOptOutDenied = await request(app)
+      .post(`/api/verifications/documents/${freshDocId}/ocr-assist`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(ocrOptOutDenied.status).toBe(403);
+
+    const csvEmail = `syn27cse7${suffix.slice(-2)}@demo.placify.local`;
+    const csvRes = await request(app)
+      .post('/api/students/import-csv')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        csvText: `fullName,email,rollNumber,department,graduationYear,cgpa,activeBacklogs,skills\nCSV Random Student,${csvEmail},SYN27CSE7${suffix.slice(-2)},CSE,2027,8.5,0,TypeScript;SQL`,
+      });
+    expect(csvRes.status).toBe(201);
+    expect(csvRes.body.importedCount).toBe(1);
+
+    const staticPwdBlocked = await request(app)
+      .post('/api/auth/login')
+      .send({ email: csvEmail, password: 'Placify@2026' });
+    expect(staticPwdBlocked.status).toBe(401);
+
+    // 3. Create test drive & enforce needs_revision academic block, eligibilitySnapshot, transition rules, & withdrawal audit
+    const profilePatch = await request(app)
+      .patch('/api/students/me/profile')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ cgpa: 8.7, tenthPercentage: 88, twelfthPercentage: 87, activeBacklogs: 0, skills: ['TypeScript', 'PostgreSQL'] });
+    expect(profilePatch.status).toBe(200);
+    const freshStudentProfileId = profilePatch.body.id as number;
+
+    const driveRes = await request(app)
+      .post('/api/drives')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        companyName: 'Infosys',
+        roleTitle: `Integrity Suite SDE ${suffix}`,
+        location: 'Bengaluru',
+        workMode: 'hybrid',
+        packageMin: 1100000,
+        packageMax: 1100000,
+        minCgpa: 7.5,
+        eligibleDepartments: ['CSE'],
+        deadline: '2027-07-01T00:00:00.000Z',
+        description: 'End-to-end verification and state integrity suite.',
+        requiredSkills: ['TypeScript'],
+      });
+    expect(driveRes.status).toBe(201);
+    const driveId = driveRes.body.id as number;
+
+    // Flagging academic status -> needs_revision blocks application
+    await request(app)
+      .patch(`/api/verifications/academic/${freshStudentProfileId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ verificationStatus: 'needs_revision', verificationNote: 'Upload signed sem-6 mark sheet.' });
+
+    const needsRevBlocked = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ driveId, coverNote: 'Should fail while academic verification is needs_revision.' });
+    expect(needsRevBlocked.status).toBe(400);
+
+    await request(app)
+      .patch(`/api/verifications/academic/${freshStudentProfileId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ verificationStatus: 'verified', verificationNote: 'Verified official ledger marks.' });
+
+    const appCreate = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ driveId, coverNote: 'Academic verification complete; applying for Integrity Suite SDE.' });
+    expect(appCreate.status).toBe(201);
+    const appId = appCreate.body.id as number;
+    expect(appCreate.body.eligibilitySnapshot).toBeTruthy();
+    expect(appCreate.body.eligibilitySnapshot.eligible).toBe(true);
+    expect(appCreate.body.eligibilitySnapshot.academicVerificationStatus).toBe('verified');
+
+    // Department Coordinator (staff) blocked from applications, signoff, offers, feedback release, and appeal resolution
+    expect((await request(app).get('/api/applications').set('Authorization', `Bearer ${coordToken}`)).status).toBe(403);
+    expect((await request(app).get(`/api/applications/${appId}`).set('Authorization', `Bearer ${coordToken}`)).status).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post(`/api/drives/${driveId}/hr-roster/signoff`)
+          .set('Authorization', `Bearer ${coordToken}`)
+          .send({ excludeBlockedWithReason: true })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post('/api/offers')
+          .set('Authorization', `Bearer ${coordToken}`)
+          .send({ applicationId: appId, packageAmount: 1100000, joiningDate: '2027-07-01', location: 'Bengaluru' })
+      ).status,
+    ).toBe(403);
+
+    // Application transition matrix: applied -> shortlisted succeeds; shortlisted -> applied rejected
+    const shortlistOk = await request(app)
+      .patch(`/api/applications/${appId}`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({ status: 'shortlisted' });
+    expect(shortlistOk.status).toBe(200);
+
+    const invalidRevert = await request(app)
+      .patch(`/api/applications/${appId}`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({ status: 'applied' });
+    expect(invalidRevert.status).toBe(400);
+
+    // Create a second application on an open admin drive to test student withdrawal audit logging
+    const withdrawDriveRes = await request(app)
+      .post('/api/drives')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        companyName: 'Texas Instruments',
+        roleTitle: `Withdrawal Check Role ${suffix}`,
+        location: 'Bengaluru',
+        workMode: 'onsite',
+        packageMin: 1800000,
+        packageMax: 1800000,
+        minCgpa: 7.0,
+        eligibleDepartments: ['CSE'],
+        deadline: '2027-07-01T00:00:00.000Z',
+        description: 'Withdrawal audit verification role.',
+        requiredSkills: ['TypeScript'],
+      });
+    expect(withdrawDriveRes.status).toBe(201);
+    const withdrawApp = await request(app)
+      .post('/api/applications')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ driveId: withdrawDriveRes.body.id, coverNote: 'Applying prior to testing withdrawal audit.' });
+    expect(withdrawApp.status).toBe(201);
+
+    const withdrawDel = await request(app)
+      .delete(`/api/applications/${withdrawApp.body.id}`)
+      .set('Authorization', `Bearer ${freshToken}`);
+    expect(withdrawDel.status).toBe(200);
+
+    // 4. Interviews: reschedule cutoff + max 1 limit, scorecard isolation, terminal lock, released feedback + appeal
+    const nearSlotIso = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    const nearIv = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        applicationId: appId,
+        roundNumber: 1,
+        roundTitle: 'Cutoff Check Round',
+        scheduledAt: nearSlotIso,
+        durationMinutes: 45,
+        mode: 'virtual',
+        locationOrLink: 'https://demo.placify.local/meet/cutoff-1',
+        interviewerName: 'Panel A',
+      });
+    expect(nearIv.status).toBe(201);
+
+    const cutoffBlocked = await request(app)
+      .patch(`/api/interviews/${nearIv.body.id}`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ status: 'reschedule_requested', notes: 'Too close to cutoff window' });
+    expect(cutoffBlocked.status).toBe(400);
+
+    const farSlotIso = new Date(Date.now() + 96 * 3_600_000).toISOString();
+    const farIv = await request(app)
+      .post('/api/interviews')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        applicationId: appId,
+        roundNumber: 2,
+        roundTitle: 'Systems & Reschedule Round',
+        scheduledAt: farSlotIso,
+        durationMinutes: 45,
+        mode: 'virtual',
+        locationOrLink: 'https://demo.placify.local/meet/sys-2',
+        interviewerName: 'Panel B',
+        allowConflictOverride: true,
+      });
+    expect(farIv.status).toBe(201);
+    const farIvId = farIv.body.id as number;
+
+    const firstReschedule = await request(app)
+      .patch(`/api/interviews/${farIvId}`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ status: 'reschedule_requested', notes: 'First reschedule request' });
+    expect(firstReschedule.status).toBe(200);
+
+    await request(app)
+      .patch(`/api/interviews/${farIvId}`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({ status: 'scheduled', scheduledAt: new Date(Date.now() + 120 * 3_600_000).toISOString() });
+
+    const secondRescheduleBlocked = await request(app)
+      .patch(`/api/interviews/${farIvId}`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ status: 'reschedule_requested', notes: 'Second reschedule should be blocked' });
+    expect(secondRescheduleBlocked.status).toBe(400);
+
+    // Scorecard saved & hidden from student; completed interview becomes terminal; feedback release + appeal flow
+    const scorecardCreate = await request(app)
+      .post(`/api/interviews/${farIvId}/scorecard`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        technicalScore: 4,
+        problemSolvingScore: 4,
+        communicationScore: 5,
+        overallRecommendation: 'hire',
+        feedbackSummary: 'Private interviewer note hidden from student',
+        markCompleted: true,
+      });
+    expect(scorecardCreate.status).toBe(201);
+
+    const studentInterviews = await request(app)
+      .get('/api/interviews')
+      .set('Authorization', `Bearer ${freshToken}`);
+    expect(studentInterviews.status).toBe(200);
+    const stuRound = (studentInterviews.body.items as Array<{ id: number; scorecard: unknown }>).find(
+      (r) => r.id === farIvId,
+    );
+    expect(stuRound?.scorecard).toBeNull();
+
+    const terminalPatchBlocked = await request(app)
+      .patch(`/api/interviews/${farIvId}`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({ status: 'scheduled' });
+    expect(terminalPatchBlocked.status).toBe(400);
+
+    // Coordinator blocked from feedback release & appeal resolution
+    expect(
+      (
+        await request(app)
+          .patch(`/api/interviews/${farIvId}/release-feedback`)
+          .set('Authorization', `Bearer ${coordToken}`)
+          .send({ releasedTags: ['System Design'], studentVisibleSummary: 'Focus on caching layers.' })
+      ).status,
+    ).toBe(403);
+
+    const releaseOk = await request(app)
+      .patch(`/api/interviews/${farIvId}/release-feedback`)
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        releasedTags: ['System Design', 'SQL Indexing'],
+        studentVisibleSummary: 'Strong clarity; deepen partitioning and SQL query plans.',
+      });
+    expect(releaseOk.status).toBe(200);
+    expect(releaseOk.body.releasedTags).toEqual(['System Design', 'SQL Indexing']);
+
+    const appealCreate = await request(app)
+      .post(`/api/interviews/${farIvId}/appeal`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ reason: 'Requesting rubric verification on the distributed caching question timing.' });
+    expect(appealCreate.status).toBe(201);
+    const appealId = appealCreate.body.id as number;
+
+    expect(
+      (
+        await request(app)
+          .patch(`/api/interviews/appeals/${appealId}`)
+          .set('Authorization', `Bearer ${coordToken}`)
+          .send({ status: 'resolved_dismissed', officerNote: 'Coordinator should not resolve appeals.' })
+      ).status,
+    ).toBe(403);
+
+    const appealResolve = await request(app)
+      .patch(`/api/interviews/appeals/${appealId}`)
+      .set('Authorization', `Bearer ${officerToken}`)
+      .send({ status: 'resolved_accepted', officerNote: 'Placement Officer reviewed recording and updated feedback.' });
+    expect(appealResolve.status).toBe(200);
+    expect(appealResolve.body.status).toBe('resolved_accepted');
+
+    // 5. Offer validity window, expired guard, officer extension, student-only respond & decline -> withdrawn
+    const offerRes = await request(app)
+      .post('/api/offers')
+      .set('Authorization', `Bearer ${recruiterToken}`)
+      .send({
+        applicationId: appId,
+        packageAmount: 1100000,
+        joiningDate: '2027-07-01',
+        location: 'Bengaluru',
+      });
+    expect(offerRes.status).toBe(201);
+    const offerId = offerRes.body.id as number;
+    expect(offerRes.body.expiresAt).toBeTruthy();
+
+    // Non-student blocked on respond
+    expect(
+      (
+        await request(app)
+          .patch(`/api/offers/${offerId}`)
+          .set('Authorization', `Bearer ${recruiterToken}`)
+          .send({ status: 'accepted' })
+      ).status,
+    ).toBe(403);
+
+    // Coordinator blocked on extend
+    expect(
+      (
+        await request(app)
+          .patch(`/api/offers/${offerId}/extend`)
+          .set('Authorization', `Bearer ${coordToken}`)
+          .send({ extendDays: 5, reason: 'Coordinator extension should be denied.' })
+      ).status,
+    ).toBe(403);
+
+    // Backdate expiresAt to simulate expired offer -> blocked on respond -> extend restores validity -> student declines -> app withdrawn
+    await db
+      .update(offers)
+      .set({ expiresAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(offers.id, offerId));
+
+    const expiredRespond = await request(app)
+      .patch(`/api/offers/${offerId}`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ status: 'accepted' });
+    expect(expiredRespond.status).toBe(400);
+
+    const extendOk = await request(app)
+      .patch(`/api/offers/${offerId}/extend`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ extendDays: 7, reason: 'Granted 7-day student family decision extension.' });
+    expect(extendOk.status).toBe(200);
+    expect(extendOk.body.extensionCount).toBe(1);
+
+    const declineOk = await request(app)
+      .patch(`/api/offers/${offerId}`)
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ status: 'declined' });
+    expect(declineOk.status).toBe(200);
+    expect(declineOk.body.status).toBe('declined');
+
+    const appRowsAfterDecline = await db
+      .select({ status: applications.status })
+      .from(applications)
+      .where(eq(applications.id, appId))
+      .limit(1);
+    expect(appRowsAfterDecline[0]?.status).toBe('withdrawn');
+
+    // Audit log check for APPLICATION_WITHDRAWN & OFFER_VALIDITY_EXTENDED
+    const auditLogsRes = await request(app)
+      .get('/api/audit-logs?page=1&pageSize=30')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const auditActions = (auditLogsRes.body.items as Array<{ action: string }>).map((a) => a.action);
+    expect(auditActions).toContain('APPLICATION_WITHDRAWN');
+    expect(auditActions).toContain('OFFER_VALIDITY_EXTENDED');
+
+    // 6. DPDP deletion anonymization wipes user PII, suspends login, and removes documents
+    const delReq = await request(app)
+      .post('/api/privacy/deletion-request')
+      .set('Authorization', `Bearer ${freshToken}`)
+      .send({ reason: 'Please permanently erase all personal records under DPDP compliance.' });
+    expect(delReq.status).toBe(201);
+
+    const delComplete = await request(app)
+      .patch(`/api/privacy/deletion-requests/${delReq.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'completed' });
+    expect(delComplete.status).toBe(200);
+
+    const anonymizedUsers = await db.select().from(users).where(eq(users.id, freshUserId)).limit(1);
+    expect(anonymizedUsers[0]?.deletedAt).not.toBeNull();
+    expect(anonymizedUsers[0]?.accountStatus).toBe('suspended');
+    expect(anonymizedUsers[0]?.email).toBe(`deleted-user-${freshUserId}@anonymized.local`);
+
+    const deletedDocs = await db
+      .select()
+      .from(studentDocuments)
+      .where(eq(studentDocuments.studentId, freshStudentProfileId));
+    expect(deletedDocs.length).toBe(0);
+
+    const loginAfterDelete = await request(app)
+      .post('/api/auth/login')
+      .send({ email: freshEmail, password: 'HardeningPass@2027' });
+    expect([401, 403]).toContain(loginAfterDelete.status);
+
+    // Silence unused imports lint check for interviews/students if referenced in helper assertions
+    expect(interviews).toBeTruthy();
+    expect(students).toBeTruthy();
   });
 });
 

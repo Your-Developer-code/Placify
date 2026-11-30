@@ -75,12 +75,16 @@ export function PrivacyPage({ embedded = false }: { embedded?: boolean } = {}) {
         body: payload,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['privacy', 'consent'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['privacy', 'consent'] }),
+        queryClient.invalidateQueries({ queryKey: ['guidance-context'] }),
+        queryClient.invalidateQueries({ queryKey: ['student-roadmap'] }),
+      ]);
       announce('Privacy preferences updated');
       pushToast({
         tone: 'success',
         title: 'Consent Preferences Saved',
-        description: 'Your data-sharing settings are now active.',
+        description: 'Your data-sharing and DPDP AI preferences are now active.',
       });
     },
     onError: (err: unknown) => {

@@ -8,6 +8,7 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   ClipboardList,
   Clock,
@@ -25,7 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type {
   AdminDashboardSummary,
   CompanyOutreachRecord,
@@ -52,6 +53,7 @@ import {
   DataTable,
   DonutBreakdownChart,
   FunnelFlowChart,
+  HubTabBar,
   KpiMetricTile,
   ReadinessRingGraphic,
   StatusBadge,
@@ -123,11 +125,47 @@ function formatRecruitmentCompensation(row: StudentCampusRecruitmentRow): string
   return 'Unpublished';
 }
 
+function resolveChecklistRoute(itemId: string): string {
+  const lower = itemId.toLowerCase();
+  if (lower.includes('resume') || lower.includes('transcript') || lower.includes('doc')) {
+    return '/profile?tab=documents';
+  }
+  if (lower.includes('project') || lower.includes('achievement') || lower.includes('award')) {
+    return '/profile?tab=portfolio';
+  }
+  if (lower.includes('consent') || lower.includes('privacy')) {
+    return '/profile?tab=privacy';
+  }
+  return '/profile?tab=overview&open=edit';
+}
+
+type StudentTab = 'overview' | 'trends' | 'history';
+type RecruiterTab = 'overview' | 'analytics';
+type StaffTab = 'overview' | 'coverage';
+type AdminTab = 'overview' | 'outcomes';
+
 function StudentDashboardView() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [recruitmentSearch, setRecruitmentSearch] = useState('');
   const [recruitmentBatch, setRecruitmentBatch] = useState('all');
   const [recruitmentType, setRecruitmentType] = useState('all');
+
+  const rawTab = searchParams.get('tab');
+  const activeTab: StudentTab =
+    rawTab === 'trends' || rawTab === 'history' ? rawTab : 'overview';
+
+  const setTab = (next: StudentTab) => {
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      if (next === 'overview') {
+        updated.delete('tab');
+      } else {
+        updated.set('tab', next);
+      }
+      return updated;
+    });
+  };
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', 'student'],
@@ -257,6 +295,25 @@ function StudentDashboardView() {
     ? formatStageLabel(data.policySnapshot.currentTier)
     : `Cap ${data.metrics.eligibleDrives}`;
 
+  const studentTabs = [
+    { id: 'overview' as const, label: 'Action Center', count: data.upcomingDrives.length },
+    ...(campusTrends
+      ? [
+          { id: 'trends' as const, label: 'Campus Trends' },
+          {
+            id: 'history' as const,
+            label: 'Recruitment Archive',
+            count: campusTrends.previousRecruitments.length,
+          },
+        ]
+      : []),
+  ];
+
+  const effectiveTab: StudentTab =
+    !campusTrends && (activeTab === 'trends' || activeTab === 'history')
+      ? 'overview'
+      : activeTab;
+
   return (
     <DashboardOverviewTemplate
       heroSlot={
@@ -340,6 +397,7 @@ function StudentDashboardView() {
             value={data.metrics.openDrives}
             context="Active campus drives this cycle"
             icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+            to="/drives?cycle=batch2027"
             staggerMs={0}
           />
           <KpiMetricTile
@@ -347,6 +405,7 @@ function StudentDashboardView() {
             value={data.metrics.eligibleDrives}
             context="Passing CGPA, backlog & dept rules"
             icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+            to="/drives?eligible=1"
             staggerMs={70}
           />
           <KpiMetricTile
@@ -354,6 +413,7 @@ function StudentDashboardView() {
             value={data.metrics.activeApplications}
             context={`${data.metrics.shortlistedOrInterviewing} shortlisted or interviewing`}
             icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
+            to="/pipeline?tab=applications"
             staggerMs={140}
           />
           <KpiMetricTile
@@ -365,120 +425,232 @@ function StudentDashboardView() {
                 : `${data.metrics.verifiedProjects} verified project(s)`
             }
             icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+            to={data.metrics.pendingOffers > 0 ? '/pipeline?tab=offers' : '/pipeline?tab=interviews'}
             staggerMs={210}
           />
         </>
       }
+      tabs={
+        <HubTabBar
+          ariaLabel="Student dashboard sections"
+          tabs={studentTabs}
+          activeId={effectiveTab}
+          onChange={setTab}
+        />
+      }
       primarySection={
-        <>
-          {data.policySnapshot && (
-            <SurfaceCard tilt staggerMs={90} className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                  <Heading level={3}>Campus Placement Policy & Upgrade Status</Heading>
+        effectiveTab === 'overview' ? (
+          <>
+            {data.metrics.pendingOffers > 0 && (
+              <Alert
+                tone="success"
+                title="You have a formal placement offer awaiting decision"
+                description="Inspect INR CTC package details, joining location, and respond before the employer deadline."
+                action={
+                  <Button size="sm" variant="primary" onClick={() => navigate('/pipeline?tab=offers')}>
+                    Review Offer
+                  </Button>
+                }
+              />
+            )}
+
+            {(data.pendingInvites?.length ?? 0) > 0 && (
+              <Alert
+                tone="info"
+                title={`${data.pendingInvites?.length} direct drive invitation(s) from recruiting teams`}
+                description={`Invited by ${data.pendingInvites
+                  ?.slice(0, 2)
+                  .map((i) => `${i.companyName} (${i.driveRoleTitle})`)
+                  .join(', ')}. Review details and apply directly.`}
+                action={
+                  <Button size="sm" variant="primary" onClick={() => navigate('/drives')}>
+                    Review Invites
+                  </Button>
+                }
+              />
+            )}
+
+            {data.policySnapshot && (
+              <SurfaceCard tilt staggerMs={90} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                    <Heading level={3}>Campus Placement Policy & Upgrade Status</Heading>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CompensationTierBadge tier={data.policySnapshot.currentTier} />
+                    <Link
+                      to="/pipeline?tab=applications"
+                      className="font-mono text-xs font-semibold tabular-nums text-[var(--foreground)] hover:text-[var(--primary)] hover:underline"
+                    >
+                      Active Apps: {data.policySnapshot.activeApplicationsCount}/
+                      {data.policySnapshot.effectiveApplicationCap}
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CompensationTierBadge tier={data.policySnapshot.currentTier} />
-                  <span className="font-mono text-xs font-semibold tabular-nums text-[var(--foreground)]">
-                    Active Apps: {data.policySnapshot.activeApplicationsCount}/
-                    {data.policySnapshot.effectiveApplicationCap}
-                  </span>
+                <Text muted size="xs">
+                  {data.policySnapshot.policySummaryText}
+                </Text>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[var(--muted-foreground)]">Eligible Target Tiers:</span>
+                    {data.policySnapshot.eligibleTargetTiers.length === 0 ? (
+                      <span className="font-medium text-[var(--foreground)]">
+                        None (Campus Applications Concluded)
+                      </span>
+                    ) : (
+                      data.policySnapshot.eligibleTargetTiers.map((tier) => (
+                        <Link
+                          key={tier}
+                          to={`/drives?eligible=1&tier=${tier}`}
+                          className="inline-flex items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                          title={`Filter eligible ${formatStageLabel(tier)} drives`}
+                        >
+                          <CompensationTierBadge tier={tier} />
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                  <Link
+                    to="/drives?eligible=1"
+                    className="font-semibold text-[var(--primary)] hover:underline whitespace-nowrap"
+                  >
+                    Explore Eligible Drives →
+                  </Link>
                 </div>
-              </div>
-              <Text muted size="xs">
-                {data.policySnapshot.policySummaryText}
-              </Text>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[var(--muted-foreground)]">Eligible Target Tiers:</span>
-                  {data.policySnapshot.eligibleTargetTiers.length === 0 ? (
-                    <span className="font-medium text-[var(--foreground)]">
-                      None (Campus Applications Concluded)
-                    </span>
-                  ) : (
-                    data.policySnapshot.eligibleTargetTiers.map((tier) => (
-                      <CompensationTierBadge key={tier} tier={tier} />
-                    ))
-                  )}
+              </SurfaceCard>
+            )}
+
+            <SurfaceCard>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <Heading level={2}>Top Eligible Drives</Heading>
+                  <Text muted size="xs">
+                    Open KLE Tech campus roles passing your CGPA, backlog, and school rules. Click any role to inspect its dossier.
+                  </Text>
                 </div>
-                <Link
-                  to="/drives"
-                  className="font-semibold text-[var(--primary)] hover:underline whitespace-nowrap"
-                >
-                  Explore Eligible Drives →
+                <Link to="/drives?eligible=1" className="text-xs font-medium text-[var(--primary)] hover:underline whitespace-nowrap">
+                  All eligible →
                 </Link>
               </div>
+              <DataTable
+                caption="Top eligible placement drives"
+                rows={data.upcomingDrives}
+                columns={eligibleDriveColumns}
+                getRowKey={(row) => row.id}
+                onRowClick={(row) => navigate(`/drives?driveId=${row.id}`)}
+                emptyTitle="No open drives matching your eligibility rules yet"
+                emptyDescription="Complete your skills & verified projects to unlock additional campus roles."
+              />
             </SurfaceCard>
-          )}
 
-          {data.metrics.pendingOffers > 0 && (
-            <Alert
-              tone="success"
-              title="You have a formal placement offer awaiting decision"
-              description="Inspect INR CTC package details, joining location, and respond before the employer deadline."
-              action={
-                <Button size="sm" variant="primary" onClick={() => navigate('/pipeline?tab=offers')}>
-                  Review Offer
-                </Button>
-              }
-            />
-          )}
-
-          {(data.pendingInvites?.length ?? 0) > 0 && (
-            <Alert
-              tone="info"
-              title={`${data.pendingInvites?.length} direct drive invitation(s) from recruiting teams`}
-              description={`Invited by ${data.pendingInvites
-                ?.slice(0, 2)
-                .map((i) => `${i.companyName} (${i.driveRoleTitle})`)
-                .join(', ')}. Review details and apply directly.`}
-              action={
-                <Button size="sm" variant="primary" onClick={() => navigate('/drives')}>
-                  Review Invites
-                </Button>
-              }
-            />
-          )}
-
-          <SurfaceCard>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <Heading level={2}>Top Eligible Drives</Heading>
-                <Text muted size="xs">
-                  Open KLE Tech campus roles passing your CGPA, backlog, and school rules.
-                </Text>
+            <SurfaceCard>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <Heading level={2}>Recent Applications</Heading>
+                <Link to="/pipeline?tab=applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  View all
+                </Link>
               </div>
-              <Link to="/drives" className="text-xs font-medium text-[var(--primary)] hover:underline whitespace-nowrap">
-                All drives →
-              </Link>
-            </div>
-            <DataTable
-              caption="Top eligible placement drives"
-              rows={data.upcomingDrives}
-              columns={eligibleDriveColumns}
-              getRowKey={(row) => row.id}
-              onRowClick={() => navigate('/drives')}
-              emptyTitle="No open drives matching your eligibility rules yet"
-              emptyDescription="Complete your skills & verified projects to unlock additional campus roles."
-            />
-          </SurfaceCard>
+              <DataTable
+                caption="Student recent applications"
+                rows={data.recentApplications}
+                getRowKey={(row) => row.id}
+                onRowClick={(row) => navigate(`/pipeline?tab=applications&status=${row.status}`)}
+                emptyTitle="No active applications yet"
+                emptyDescription="Explore eligible placement drives and submit your first application."
+                columns={[
+                  {
+                    key: 'company',
+                    header: 'Employer',
+                    mobilePriority: 'primary',
+                    render: (row) => (
+                      <div>
+                        <p className="font-semibold text-[var(--foreground)]">{row.companyName}</p>
+                        <p className="text-xs text-[var(--muted-foreground)]">
+                          {formatRoleTitle(row.roleTitle)}
+                        </p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    header: 'Stage',
+                    mobilePriority: 'primary',
+                    render: (row) => <StatusBadge status={row.status} />,
+                  },
+                  {
+                    key: 'appliedAt',
+                    header: 'Submitted',
+                    align: 'right',
+                    mobilePriority: 'secondary',
+                    render: (row) => (
+                      <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
+                        {format(new Date(row.appliedAt), 'dd MMM yyyy')}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </SurfaceCard>
 
-          {campusTrends && (
-            <section className="space-y-4" aria-label="KLE Tech Campus Placement Trends and Recruitments">
-              <SurfaceCard className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">
-                      Public Campus Placement Records (2019–2027)
-                    </p>
-                    <Heading level={2}>
-                      {campusTrends.institutionName} · Placement Trends &amp; Recruitments
-                    </Heading>
-                    <Text muted size="xs" className="mt-1">
-                      {campusTrends.formerName} (Est. {campusTrends.established}) · {campusTrends.address}
-                    </Text>
-                  </div>
+            <SurfaceCard>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <Heading level={2}>Scheduled Interview Rounds</Heading>
+                <Link to="/pipeline?tab=interviews" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Manage schedule
+                </Link>
+              </div>
+              {data.upcomingInterviewList.length === 0 ? (
+                <Text muted size="sm">
+                  No upcoming interview rounds scheduled. Confirmed shortlists will appear here automatically.
+                </Text>
+              ) : (
+                <ul className="divide-y divide-[var(--border)]">
+                  {data.upcomingInterviewList.map((iv) => (
+                    <li key={iv.id} className="py-1.5 first:pt-0 last:pb-0">
+                      <Link
+                        to={`/pipeline?tab=interviews&search=${encodeURIComponent(iv.companyName)}`}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[var(--foreground)]">
+                            {iv.companyName} — Round {iv.roundNumber}: {iv.roundTitle}
+                          </p>
+                          <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                            {format(new Date(iv.scheduledAt), 'dd MMM yyyy, hh:mm a')} · {iv.durationMinutes} min · {iv.mode.replace('_', ' ')}
+                          </p>
+                        </div>
+                        <StatusBadge status={iv.status} kind="interview" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SurfaceCard>
+          </>
+        ) : effectiveTab === 'trends' && campusTrends ? (
+          <section className="space-y-6" aria-label="KLE Tech Campus Placement Trends and Recruitments">
+            <SurfaceCard className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--primary)]">
+                    Public Campus Placement Records (2019–2027)
+                  </p>
+                  <Heading level={2}>
+                    {campusTrends.institutionName} · Placement Trends &amp; Recruitments
+                  </Heading>
+                  <Text muted size="xs" className="mt-1">
+                    {campusTrends.formerName} (Est. {campusTrends.established}) · {campusTrends.address}
+                  </Text>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTab('history')}
+                    className="text-xs font-medium text-[var(--primary)] hover:underline whitespace-nowrap cursor-pointer"
+                  >
+                    Browse {campusTrends.totalDrivesTracked} drives →
+                  </button>
                   <Link
                     to="/analytics"
                     className="text-xs font-medium text-[var(--primary)] hover:underline whitespace-nowrap"
@@ -486,158 +658,177 @@ function StudentDashboardView() {
                     Full Analytics →
                   </Link>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                    <p className="text-[11px] text-[var(--muted-foreground)]">Verified Offers (2019–2027)</p>
-                    <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
-                      {campusTrends.totalTrackedOffers.toLocaleString('en-IN')}
-                    </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
-                      {campusTrends.totalDrivesTracked} drives tracked
-                    </p>
-                  </div>
-                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                    <p className="text-[11px] text-[var(--muted-foreground)]">Distinct Recruiters</p>
-                    <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
-                      {campusTrends.distinctRecruitersCount}
-                    </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
-                      2027 cycle: {campusTrends.batch2027OffersSoFar} offers / {campusTrends.batch2027DrivesCount} drives
-                    </p>
-                  </div>
-                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                    <p className="text-[11px] text-[var(--muted-foreground)]">Published Peak CTC</p>
-                    <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--primary)]">
-                      {campusTrends.publishedPeakLpa !== null
-                        ? `₹${campusTrends.publishedPeakLpa.toFixed(2)} LPA`
-                        : 'Unpublished'}
-                    </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
-                      Across published campus offers
-                    </p>
-                  </div>
-                  <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5">
-                    <p className="text-[11px] text-[var(--muted-foreground)]">NIRF UG-4 Median</p>
-                    <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--success)]">
-                      {campusTrends.latestMedianLpa !== null
-                        ? `₹${campusTrends.latestMedianLpa.toFixed(2)} LPA`
-                        : 'Unpublished'}
-                    </p>
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
-                      Official AY 2023–24 filing
-                    </p>
-                  </div>
-                </div>
-
-                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)] space-y-1">
-                  <p>
-                    <span className="font-semibold text-[var(--foreground)]">Vikas Training:</span>{' '}
-                    {campusTrends.trainingVikas}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setTab('history')}
+                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50 cursor-pointer"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Verified Offers (2019–2027)</p>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                    {campusTrends.totalTrackedOffers.toLocaleString('en-IN')}
                   </p>
-                  <p>
-                    <span className="font-semibold text-[var(--foreground)]">Project Ladder:</span>{' '}
-                    {campusTrends.projectLadder}
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    {campusTrends.totalDrivesTracked} drives tracked
                   </p>
-                </div>
-              </SurfaceCard>
+                </button>
+                <Link
+                  to="/drives?cycle=all"
+                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Distinct Recruiters</p>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--foreground)]">
+                    {campusTrends.distinctRecruitersCount}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    2027 cycle: {campusTrends.batch2027OffersSoFar} offers / {campusTrends.batch2027DrivesCount} drives
+                  </p>
+                </Link>
+                <Link
+                  to="/analytics?tab=funnel"
+                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]">Published Peak CTC</p>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--primary)]">
+                    {campusTrends.publishedPeakLpa !== null
+                      ? `₹${campusTrends.publishedPeakLpa.toFixed(2)} LPA`
+                      : 'Unpublished'}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Across published campus offers
+                  </p>
+                </Link>
+                <Link
+                  to="/analytics"
+                  className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--primary)]/50"
+                >
+                  <p className="text-[11px] text-[var(--muted-foreground)]">NIRF UG-4 Median</p>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--success)]">
+                    {campusTrends.latestMedianLpa !== null
+                      ? `₹${campusTrends.latestMedianLpa.toFixed(2)} LPA`
+                      : 'Unpublished'}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted-foreground)]">
+                    Official AY 2023–24 filing
+                  </p>
+                </Link>
+              </div>
 
-              <ChartTableCard<StudentCampusTrendYear>
-                title="Previous Batches Trajectory (2019–2027)"
-                subtitle="Published Batch Avg vs Peak CTC (drives with null compensation are marked Unpublished and never guessed)."
-                rows={campusTrends.yearlyTrends}
-                getRowKey={(row) => row.academicYear}
-                tableCaption="KLE Tech batch-wise campus placement summary 2019 to 2027"
-                columns={[
-                  {
-                    key: 'academicYear',
-                    header: 'Batch',
-                    sortable: true,
-                    sortValue: (r) => r.academicYear,
-                    mobilePriority: 'primary',
-                    render: (r) => <span className="font-mono font-semibold">Batch {r.academicYear}</span>,
-                  },
-                  {
-                    key: 'drivesCount',
-                    header: 'Drives',
-                    align: 'right',
-                    sortable: true,
-                    sortValue: (r) => r.drivesCount,
-                    mobilePriority: 'secondary',
-                    render: (r) => <span className="font-mono tabular-nums">{r.drivesCount}</span>,
-                  },
-                  {
-                    key: 'totalSelections',
-                    header: 'Selections',
-                    align: 'right',
-                    sortable: true,
-                    sortValue: (r) => r.totalSelections,
-                    mobilePriority: 'primary',
-                    render: (r) => (
-                      <span className="font-mono font-semibold tabular-nums">{r.totalSelections}</span>
-                    ),
-                  },
-                  {
-                    key: 'companiesVisited',
-                    header: 'Recruiters',
-                    align: 'right',
-                    sortable: true,
-                    sortValue: (r) => r.companiesVisited,
-                    mobilePriority: 'secondary',
-                    render: (r) => <span className="font-mono tabular-nums">{r.companiesVisited}</span>,
-                  },
-                  {
-                    key: 'publishedAvgLpa',
-                    header: 'Published Avg CTC',
-                    align: 'right',
-                    sortable: true,
-                    sortValue: (r) => r.publishedAvgLpa ?? -1,
-                    mobilePriority: 'secondary',
-                    render: (r) => (
-                      <span className="font-mono tabular-nums">
-                        {r.publishedAvgLpa !== null ? `₹${r.publishedAvgLpa.toFixed(2)} LPA` : 'Unpublished'}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'publishedPeakLpa',
-                    header: 'Published Peak CTC',
-                    align: 'right',
-                    sortable: true,
-                    sortValue: (r) => r.publishedPeakLpa ?? -1,
-                    mobilePriority: 'primary',
-                    render: (r) => (
-                      <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
-                        {r.publishedPeakLpa !== null ? `₹${r.publishedPeakLpa.toFixed(2)} LPA` : 'Unpublished'}
-                      </span>
-                    ),
-                  },
-                ]}
-                renderChart={() => (
-                  <AreaLineTrendChart
-                    ariaLabel="KLE Tech batch-wise published average and peak CTC 2019 to 2027"
-                    primaryLabel="Published Avg (LPA)"
-                    secondaryLabel="Published Peak (LPA)"
-                    formatValue={(val) => (val > 0 ? `₹${val}L` : 'Unpublished')}
-                    points={campusTrends.yearlyTrends.map((yr) => ({
-                      id: String(yr.academicYear),
-                      label: `Batch ${yr.academicYear}`,
-                      shortLabel: String(yr.academicYear),
-                      primaryValue: yr.publishedAvgLpa ?? 0,
-                      secondaryValue: yr.publishedPeakLpa ?? 0,
-                      primaryLabel:
-                        yr.publishedAvgLpa !== null ? `₹${yr.publishedAvgLpa.toFixed(2)}L` : 'Unpublished',
-                      secondaryLabel:
-                        yr.publishedPeakLpa !== null ? `₹${yr.publishedPeakLpa.toFixed(2)}L` : 'Unpublished',
-                      meta: `${yr.totalSelections} offers`,
-                      detail: `${yr.drivesCount} drives · ${yr.companiesVisited} companies${
-                        yr.hasUnpublishedPackages ? ' · includes unpublished CTC drives' : ''
-                      }`,
-                    }))}
-                  />
-                )}
-              />
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)] space-y-1">
+                <p>
+                  <span className="font-semibold text-[var(--foreground)]">Vikas Training:</span>{' '}
+                  {campusTrends.trainingVikas}
+                </p>
+                <p>
+                  <span className="font-semibold text-[var(--foreground)]">Project Ladder:</span>{' '}
+                  {campusTrends.projectLadder}
+                </p>
+              </div>
+            </SurfaceCard>
 
+            <ChartTableCard<StudentCampusTrendYear>
+              title="Previous Batches Trajectory (2019–2027)"
+              subtitle="Published Batch Avg vs Peak CTC (drives with null compensation are marked Unpublished and never guessed)."
+              rows={campusTrends.yearlyTrends}
+              getRowKey={(row) => row.academicYear}
+              onRowClick={(row) => {
+                setRecruitmentBatch(String(row.academicYear));
+                setTab('history');
+              }}
+              tableCaption="KLE Tech batch-wise campus placement summary 2019 to 2027"
+              columns={[
+                {
+                  key: 'academicYear',
+                  header: 'Batch',
+                  sortable: true,
+                  sortValue: (r) => r.academicYear,
+                  mobilePriority: 'primary',
+                  render: (r) => <span className="font-mono font-semibold">Batch {r.academicYear}</span>,
+                },
+                {
+                  key: 'drivesCount',
+                  header: 'Drives',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.drivesCount,
+                  mobilePriority: 'secondary',
+                  render: (r) => <span className="font-mono tabular-nums">{r.drivesCount}</span>,
+                },
+                {
+                  key: 'totalSelections',
+                  header: 'Selections',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.totalSelections,
+                  mobilePriority: 'primary',
+                  render: (r) => (
+                    <span className="font-mono font-semibold tabular-nums">{r.totalSelections}</span>
+                  ),
+                },
+                {
+                  key: 'companiesVisited',
+                  header: 'Recruiters',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.companiesVisited,
+                  mobilePriority: 'secondary',
+                  render: (r) => <span className="font-mono tabular-nums">{r.companiesVisited}</span>,
+                },
+                {
+                  key: 'publishedAvgLpa',
+                  header: 'Published Avg CTC',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.publishedAvgLpa ?? -1,
+                  mobilePriority: 'secondary',
+                  render: (r) => (
+                    <span className="font-mono tabular-nums">
+                      {r.publishedAvgLpa !== null ? `₹${r.publishedAvgLpa.toFixed(2)} LPA` : 'Unpublished'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'publishedPeakLpa',
+                  header: 'Published Peak CTC',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.publishedPeakLpa ?? -1,
+                  mobilePriority: 'primary',
+                  render: (r) => (
+                    <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
+                      {r.publishedPeakLpa !== null ? `₹${r.publishedPeakLpa.toFixed(2)} LPA` : 'Unpublished'}
+                    </span>
+                  ),
+                },
+              ]}
+              renderChart={() => (
+                <AreaLineTrendChart
+                  ariaLabel="KLE Tech batch-wise published average and peak CTC 2019 to 2027"
+                  primaryLabel="Published Avg (LPA)"
+                  secondaryLabel="Published Peak (LPA)"
+                  formatValue={(val) => (val > 0 ? `₹${val}L` : 'Unpublished')}
+                  points={campusTrends.yearlyTrends.map((yr) => ({
+                    id: String(yr.academicYear),
+                    label: `Batch ${yr.academicYear}`,
+                    shortLabel: String(yr.academicYear),
+                    primaryValue: yr.publishedAvgLpa ?? 0,
+                    secondaryValue: yr.publishedPeakLpa ?? 0,
+                    primaryLabel:
+                      yr.publishedAvgLpa !== null ? `₹${yr.publishedAvgLpa.toFixed(2)}L` : 'Unpublished',
+                    secondaryLabel:
+                      yr.publishedPeakLpa !== null ? `₹${yr.publishedPeakLpa.toFixed(2)}L` : 'Unpublished',
+                    meta: `${yr.totalSelections} offers`,
+                    detail: `${yr.drivesCount} drives · ${yr.companiesVisited} companies${
+                      yr.hasUnpublishedPackages ? ' · includes unpublished CTC drives' : ''
+                    }`,
+                  }))}
+                />
+              )}
+            />
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
               <SurfaceCard className="space-y-3">
                 <div>
                   <Heading level={3}>Official NIRF UG-4 Placement Benchmarks</Heading>
@@ -693,159 +884,9 @@ function StudentDashboardView() {
                 />
               </SurfaceCard>
 
-              <SurfaceCard className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <Heading level={3}>
-                      Previous &amp; Active Campus Recruitments ({filteredRecruitments.length} of{' '}
-                      {campusTrends.previousRecruitments.length} drives)
-                    </Heading>
-                    <Text muted size="xs">
-                      Filter historical and active KLE Tech campus drives by recruiter, batch year, or role type.
-                    </Text>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-6">
-                    <Input
-                      label="Search Recruiters, Roles, or Departments"
-                      value={recruitmentSearch}
-                      onChange={(e) => setRecruitmentSearch(e.target.value)}
-                      placeholder="e.g. Infosys, Mercedes, Lam Research, CSE..."
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <Select
-                      label="Batch"
-                      value={recruitmentBatch}
-                      onChange={(e) => setRecruitmentBatch(e.target.value)}
-                      options={batchFilterOptions}
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <Select
-                      label="Engagement Type"
-                      value={recruitmentType}
-                      onChange={(e) => setRecruitmentType(e.target.value)}
-                      options={[
-                        { value: 'all', label: 'All Types' },
-                        { value: 'full_time', label: 'Full-Time' },
-                        { value: 'internship', label: 'Internship' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <DataTable
-                  caption="KLE Tech previous and current campus recruitments"
-                  rows={filteredRecruitments}
-                  getRowKey={(row) => row.driveId}
-                  emptyTitle="No matching campus recruitment records"
-                  emptyDescription="Clear search keywords or switch the batch filter to inspect all 84 drives."
-                  columns={[
-                    {
-                      key: 'company',
-                      header: 'Employer & Roles',
-                      sortable: true,
-                      sortValue: (r) => r.company,
-                      mobilePriority: 'primary',
-                      render: (r) => (
-                        <div className="space-y-0.5">
-                          <p className="font-semibold text-[var(--foreground)]">{r.company}</p>
-                          <p className="text-xs text-[var(--muted-foreground)]">
-                            {r.roles.length > 0
-                              ? r.roles
-                                  .map(
-                                    (role) =>
-                                      `${role.role}${
-                                        role.packageLpa ? ` (₹${role.packageLpa}L)` : ''
-                                      }${role.students ? ` · ${role.students}` : ''}`,
-                                  )
-                                  .join(' | ')
-                              : 'Role details unpublished'}
-                          </p>
-                          {r.linkedinPostedRelative && (
-                            <p className="text-[11px] text-[var(--muted-foreground)]">
-                              Update: {r.linkedinPostedRelative}
-                            </p>
-                          )}
-                        </div>
-                      ),
-                    },
-                    {
-                      key: 'batch',
-                      header: 'Batch & Type',
-                      sortable: true,
-                      sortValue: (r) => r.batch,
-                      mobilePriority: 'secondary',
-                      render: (r) => (
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="font-mono text-xs font-semibold tabular-nums">
-                            Batch {r.batch}
-                          </span>
-                          <Badge
-                            tone={r.type === 'internship' ? 'info' : 'neutral'}
-                            label={r.type === 'internship' ? 'Internship' : 'Full-Time'}
-                          />
-                        </div>
-                      ),
-                    },
-                    {
-                      key: 'compensation',
-                      header: 'CTC / Stipend',
-                      align: 'right',
-                      sortable: true,
-                      sortValue: (r) => r.packageLpa ?? r.stipendInrPerMonth ?? -1,
-                      mobilePriority: 'primary',
-                      render: (r) => (
-                        <span className="font-mono text-xs font-semibold tabular-nums">
-                          {formatRecruitmentCompensation(r)}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: 'departments',
-                      header: 'Departments',
-                      mobilePriority: 'secondary',
-                      render: (r) => (
-                        <span className="text-xs text-[var(--muted-foreground)]">
-                          {r.departmentsPublished.length > 0
-                            ? r.departmentsPublished.join(', ')
-                            : 'Unpublished (synthetic cohort)'}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: 'selections',
-                      header: 'Selections',
-                      align: 'right',
-                      sortable: true,
-                      sortValue: (r) => r.selectionsCount,
-                      mobilePriority: 'primary',
-                      render: (r) => (
-                        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--primary)]">
-                          {r.selectionsCount}
-                        </span>
-                      ),
-                    },
-                    {
-                      key: 'sources',
-                      header: 'Sources',
-                      mobilePriority: 'secondary',
-                      render: (r) => (
-                        <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
-                          {r.sources.join(', ')}
-                        </span>
-                      ),
-                    },
-                  ]}
-                />
-              </SurfaceCard>
-
               <SurfaceCard className="space-y-3">
                 <Heading level={3}>Provenance &amp; Disclosure Notes</Heading>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 text-xs text-[var(--muted-foreground)]">
+                <div className="space-y-4 text-xs text-[var(--muted-foreground)]">
                   <div className="space-y-1.5">
                     <p className="font-semibold text-[var(--foreground)]">Source Count Conflicts</p>
                     <ul className="list-disc pl-4 space-y-1">
@@ -854,7 +895,7 @@ function StudentDashboardView() {
                       ))}
                     </ul>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
                     <p className="font-semibold text-[var(--foreground)]">Unpublished Institutional Fields</p>
                     <ul className="list-disc pl-4 space-y-1">
                       {campusTrends.notPublished.map((n, idx) => (
@@ -864,252 +905,355 @@ function StudentDashboardView() {
                   </div>
                 </div>
               </SurfaceCard>
-            </section>
-          )}
-
-          <SurfaceCard>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <Heading level={2}>Recent Applications</Heading>
-              <Link to="/pipeline?tab=applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                View all
-              </Link>
             </div>
+          </section>
+        ) : campusTrends ? (
+          <SurfaceCard className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Heading level={2}>
+                  Previous &amp; Active Campus Recruitments ({filteredRecruitments.length} of{' '}
+                  {campusTrends.previousRecruitments.length} drives)
+                </Heading>
+                <Text muted size="xs">
+                  Filter historical and active KLE Tech campus drives by recruiter, batch year, or role type. Click any row to inspect matching drives.
+                </Text>
+              </div>
+              {(recruitmentSearch || recruitmentBatch !== 'all' || recruitmentType !== 'all') && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setRecruitmentSearch('');
+                    setRecruitmentBatch('all');
+                    setRecruitmentType('all');
+                  }}
+                >
+                  Reset Filters
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <div className="sm:col-span-6">
+                <Input
+                  label="Search Recruiters, Roles, or Departments"
+                  value={recruitmentSearch}
+                  onChange={(e) => setRecruitmentSearch(e.target.value)}
+                  placeholder="e.g. Infosys, Mercedes, Lam Research, CSE..."
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <Select
+                  label="Batch"
+                  value={recruitmentBatch}
+                  onChange={(e) => setRecruitmentBatch(e.target.value)}
+                  options={batchFilterOptions}
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <Select
+                  label="Engagement Type"
+                  value={recruitmentType}
+                  onChange={(e) => setRecruitmentType(e.target.value)}
+                  options={[
+                    { value: 'all', label: 'All Types' },
+                    { value: 'full_time', label: 'Full-Time' },
+                    { value: 'internship', label: 'Internship' },
+                  ]}
+                />
+              </div>
+            </div>
+
             <DataTable
-              caption="Student recent applications"
-              rows={data.recentApplications}
-              getRowKey={(row) => row.id}
-              onRowClick={() => navigate('/pipeline?tab=applications')}
-              emptyTitle="No active applications yet"
-              emptyDescription="Explore eligible placement drives and submit your first application."
+              caption="KLE Tech previous and current campus recruitments"
+              rows={filteredRecruitments}
+              getRowKey={(row) => row.driveId}
+              onRowClick={(row) => navigate(`/drives?search=${encodeURIComponent(row.company)}&cycle=all`)}
+              emptyTitle="No matching campus recruitment records"
+              emptyDescription="Clear search keywords or switch the batch filter to inspect all campus drives."
               columns={[
                 {
                   key: 'company',
-                  header: 'Employer',
+                  header: 'Employer & Roles',
+                  sortable: true,
+                  sortValue: (r) => r.company,
                   mobilePriority: 'primary',
-                  render: (row) => (
-                    <div>
-                      <p className="font-semibold text-[var(--foreground)]">{row.companyName}</p>
+                  render: (r) => (
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-[var(--foreground)]">{r.company}</p>
                       <p className="text-xs text-[var(--muted-foreground)]">
-                        {formatRoleTitle(row.roleTitle)}
+                        {r.roles.length > 0
+                          ? r.roles
+                              .map(
+                                (role) =>
+                                  `${role.role}${
+                                    role.packageLpa ? ` (₹${role.packageLpa}L)` : ''
+                                  }${role.students ? ` · ${role.students}` : ''}`,
+                              )
+                              .join(' | ')
+                          : 'Role details unpublished'}
                       </p>
+                      {r.linkedinPostedRelative && (
+                        <p className="text-[11px] text-[var(--muted-foreground)]">
+                          Update: {r.linkedinPostedRelative}
+                        </p>
+                      )}
                     </div>
                   ),
                 },
                 {
-                  key: 'status',
-                  header: 'Stage',
-                  mobilePriority: 'primary',
-                  render: (row) => <StatusBadge status={row.status} />,
+                  key: 'batch',
+                  header: 'Batch & Type',
+                  sortable: true,
+                  sortValue: (r) => r.batch,
+                  mobilePriority: 'secondary',
+                  render: (r) => (
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="font-mono text-xs font-semibold tabular-nums">
+                        Batch {r.batch}
+                      </span>
+                      <Badge
+                        tone={r.type === 'internship' ? 'info' : 'neutral'}
+                        label={r.type === 'internship' ? 'Internship' : 'Full-Time'}
+                      />
+                    </div>
+                  ),
                 },
                 {
-                  key: 'appliedAt',
-                  header: 'Submitted',
+                  key: 'compensation',
+                  header: 'CTC / Stipend',
                   align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.packageLpa ?? r.stipendInrPerMonth ?? -1,
+                  mobilePriority: 'primary',
+                  render: (r) => (
+                    <span className="font-mono text-xs font-semibold tabular-nums">
+                      {formatRecruitmentCompensation(r)}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'departments',
+                  header: 'Departments',
                   mobilePriority: 'secondary',
-                  render: (row) => (
-                    <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
-                      {format(new Date(row.appliedAt), 'dd MMM yyyy')}
+                  render: (r) => (
+                    <span className="text-xs text-[var(--muted-foreground)]">
+                      {r.departmentsPublished.length > 0
+                        ? r.departmentsPublished.join(', ')
+                        : 'Unpublished (synthetic cohort)'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'selections',
+                  header: 'Selections',
+                  align: 'right',
+                  sortable: true,
+                  sortValue: (r) => r.selectionsCount,
+                  mobilePriority: 'primary',
+                  render: (r) => (
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[var(--primary)]">
+                      {r.selectionsCount}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'sources',
+                  header: 'Sources',
+                  mobilePriority: 'secondary',
+                  render: (r) => (
+                    <span className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                      {r.sources.join(', ')}
                     </span>
                   ),
                 },
               ]}
             />
           </SurfaceCard>
-
-          <SurfaceCard>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <Heading level={2}>Scheduled Interview Rounds</Heading>
-              <Link to="/pipeline?tab=interviews" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Manage schedule
-              </Link>
-            </div>
-            {data.upcomingInterviewList.length === 0 ? (
-              <Text muted size="sm">
-                No upcoming interview rounds scheduled. Confirmed shortlists will appear here automatically.
-              </Text>
-            ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {data.upcomingInterviewList.map((iv) => (
-                  <li key={iv.id} className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[var(--foreground)]">
-                        {iv.companyName} — Round {iv.roundNumber}: {iv.roundTitle}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                        {format(new Date(iv.scheduledAt), 'dd MMM yyyy, hh:mm a')} · {iv.durationMinutes} min · {iv.mode.replace('_', ' ')}
-                      </p>
-                    </div>
-                    <StatusBadge status={iv.status} kind="interview" />
+        ) : null
+      }
+      secondarySection={
+        effectiveTab === 'overview' ? (
+          <>
+            <SurfaceCard tilt staggerMs={120} className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Heading level={3}>Placement Readiness</Heading>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--primary)]">
+                  {data.profileCompletion.completedCount}/{data.profileCompletion.totalCount} checks
+                </span>
+              </div>
+              <ReadinessRingGraphic
+                value={readiness}
+                ariaLabel={`Placement readiness score ${readiness} out of 100`}
+              />
+              <TrendSparkline
+                points={readinessTrend}
+                ariaLabel={`Readiness progression reaching ${readiness} percent`}
+              />
+              <p className="text-center text-xs text-[var(--muted-foreground)]">
+                Cohort readiness trajectory
+              </p>
+              <ProgressBar
+                label={`${data.profileCompletion.completedCount} of ${data.profileCompletion.totalCount} dossier checks passed`}
+                value={readiness}
+                max={100}
+              />
+              <ul className="space-y-1 border-t border-[var(--border)] pt-3">
+                {data.profileCompletion.checklist.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      to={resolveChecklistRoute(item.id)}
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 -mx-2 text-xs transition-colors hover:bg-[var(--surface-muted)]"
+                    >
+                      <span className="flex items-start gap-2 min-w-0">
+                        <CheckCircle2
+                          className={
+                            item.completed
+                              ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]'
+                              : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]/40'
+                          }
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={
+                            item.completed ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
+                          }
+                        >
+                          {item.label}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]/70" aria-hidden="true" />
+                    </Link>
                   </li>
                 ))}
               </ul>
-            )}
-          </SurfaceCard>
-        </>
-      }
-      secondarySection={
-        <>
-          <SurfaceCard tilt staggerMs={120} className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Heading level={3}>Placement Readiness</Heading>
-              <span className="font-mono text-xs font-semibold tabular-nums text-[var(--primary)]">
-                {data.profileCompletion.completedCount}/{data.profileCompletion.totalCount} checks
-              </span>
-            </div>
-            <ReadinessRingGraphic
-              value={readiness}
-              ariaLabel={`Placement readiness score ${readiness} out of 100`}
-            />
-            <TrendSparkline
-              points={readinessTrend}
-              ariaLabel={`Readiness progression reaching ${readiness} percent`}
-            />
-            <p className="text-center text-xs text-[var(--muted-foreground)]">
-              Cohort readiness trajectory
-            </p>
-            <ProgressBar
-              label={`${data.profileCompletion.completedCount} of ${data.profileCompletion.totalCount} dossier checks passed`}
-              value={readiness}
-              max={100}
-            />
-            <ul className="space-y-2 border-t border-[var(--border)] pt-3">
-              {data.profileCompletion.checklist.map((item) => (
-                <li key={item.id} className="flex items-start gap-2 text-xs">
-                  <CheckCircle2
-                    className={
-                      item.completed
-                        ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]'
-                        : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]/40'
-                    }
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={
-                      item.completed ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
-                    }
-                  >
-                    {item.label}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-              <span className="text-xs text-[var(--muted-foreground)]">
-                Next: {data.profileCompletion.nextStep}
-              </span>
-              <Button variant="outline" size="sm" onClick={() => navigate('/profile')}>
-                Update Profile
-              </Button>
-            </div>
-          </SurfaceCard>
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                <span className="text-xs text-[var(--muted-foreground)]">
+                  Next: {data.profileCompletion.nextStep}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => navigate('/profile?open=edit')}>
+                  Update Profile
+                </Button>
+              </div>
+            </SurfaceCard>
 
-          {(data.bookmarkedDrives?.length ?? 0) > 0 && (
+            {(data.bookmarkedDrives?.length ?? 0) > 0 && (
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bookmark className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                    <Heading level={3}>Saved Drives Shortlist</Heading>
+                  </div>
+                  <Link to="/drives?saved=1" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                    Manage
+                  </Link>
+                </div>
+                <ul className="divide-y divide-[var(--border)]">
+                  {data.bookmarkedDrives?.map((drive) => (
+                    <li key={drive.id} className="py-1 first:pt-0 last:pb-0">
+                      <Link
+                        to={`/drives?driveId=${drive.id}`}
+                        className="flex items-start justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                            {drive.companyName}
+                          </p>
+                          <p className="truncate text-xs text-[var(--muted-foreground)]">
+                            {formatRoleTitle(drive.roleTitle)} ·{' '}
+                            <span className="font-mono tabular-nums">
+                              {formatDriveCompensation(drive)}
+                            </span>
+                          </p>
+                        </div>
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)] shrink-0">
+                          Due {format(new Date(drive.deadline), 'dd MMM')}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </SurfaceCard>
+            )}
+
+            <SurfaceCard className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Heading level={3}>Application Pipeline Strip</Heading>
+                <Link to="/pipeline?tab=applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Track all →
+                </Link>
+              </div>
+              {data.applicationStageBreakdown.length === 0 ? (
+                <Text muted size="xs">
+                  No applications submitted yet. Browse eligible drives to start your pipeline.
+                </Text>
+              ) : (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                  {data.applicationStageBreakdown.map((stage) => (
+                    <Link
+                      key={stage.status}
+                      to={`/pipeline?tab=applications&status=${encodeURIComponent(stage.status)}`}
+                      className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                    >
+                      <span className="font-medium text-[var(--foreground)]">
+                        {formatStageLabel(stage.status)}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
+                        {stage.count}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </SurfaceCard>
+
             <SurfaceCard className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Bookmark className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                  <Heading level={3}>Saved Drives Shortlist</Heading>
+                  <Megaphone className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                  <Heading level={3}>Campus Announcements</Heading>
                 </div>
-                <Link to="/drives" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                  Manage
+                <Link to="/notifications?tab=announcements" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  View all →
                 </Link>
               </div>
-              <ul className="divide-y divide-[var(--border)]">
-                {data.bookmarkedDrives?.map((drive) => (
-                  <li
-                    key={drive.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                        {drive.companyName}
-                      </p>
-                      <p className="truncate text-xs text-[var(--muted-foreground)]">
-                        {formatRoleTitle(drive.roleTitle)} ·{' '}
-                        <span className="font-mono tabular-nums">
-                          {formatDriveCompensation(drive)}
-                        </span>
-                      </p>
-                    </div>
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)] shrink-0">
-                      Due {format(new Date(drive.deadline), 'dd MMM')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {(data.recentAnnouncements?.length ?? 0) === 0 ? (
+                <Text muted size="xs">No active placement notices at the moment.</Text>
+              ) : (
+                <ul className="divide-y divide-[var(--border)]">
+                  {data.recentAnnouncements?.slice(0, 3).map((ann) => (
+                    <li key={ann.id} className="py-1 first:pt-0 last:pb-0">
+                      <Link
+                        to={ann.actionUrl ?? '/notifications?tab=announcements'}
+                        className="block space-y-1 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                            {ann.title}
+                          </p>
+                          <Badge
+                            tone={
+                              ann.priority === 'urgent'
+                                ? 'error'
+                                : ann.priority === 'important'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                            label={ann.priority}
+                          />
+                        </div>
+                        <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
+                          {ann.message}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </SurfaceCard>
-          )}
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <Heading level={3}>Application Pipeline Strip</Heading>
-              <Link to="/pipeline?tab=applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Track all →
-              </Link>
-            </div>
-            {data.applicationStageBreakdown.length === 0 ? (
-              <Text muted size="xs">
-                No applications submitted yet. Browse eligible drives to start your pipeline.
-              </Text>
-            ) : (
-              <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-                {data.applicationStageBreakdown.map((stage) => (
-                  <Link
-                    key={stage.status}
-                    to="/pipeline?tab=applications"
-                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
-                  >
-                    <span className="font-medium text-[var(--foreground)]">
-                      {formatStageLabel(stage.status)}
-                    </span>
-                    <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
-                      {stage.count}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </SurfaceCard>
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                <Heading level={3}>Campus Announcements</Heading>
-              </div>
-              <Link to="/notifications" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                View all →
-              </Link>
-            </div>
-            {(data.recentAnnouncements?.length ?? 0) === 0 ? (
-              <Text muted size="xs">No active placement notices at the moment.</Text>
-            ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {data.recentAnnouncements?.slice(0, 3).map((ann) => (
-                  <li key={ann.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                        {ann.title}
-                      </p>
-                      <Badge
-                        tone={
-                          ann.priority === 'urgent'
-                            ? 'error'
-                            : ann.priority === 'important'
-                              ? 'warning'
-                              : 'neutral'
-                        }
-                        label={ann.priority}
-                      />
-                    </div>
-                    <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
-                      {ann.message}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
-        </>
+          </>
+        ) : undefined
       }
     />
   );
@@ -1117,6 +1261,22 @@ function StudentDashboardView() {
 
 function RecruiterDashboardView() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: RecruiterTab = rawTab === 'analytics' ? 'analytics' : 'overview';
+
+  const setTab = (next: RecruiterTab) => {
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      if (next === 'overview') {
+        updated.delete('tab');
+      } else {
+        updated.set('tab', next);
+      }
+      return updated;
+    });
+  };
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', 'recruiter'],
     queryFn: () => apiRequest<RecruiterDashboardSummary>('/api/dashboard/recruiter'),
@@ -1234,6 +1394,7 @@ function RecruiterDashboardView() {
             value={data.metrics.activeDrives}
             context={`Open roles for ${data.companyName}`}
             icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+            to="/drives"
             staggerMs={0}
           />
           <KpiMetricTile
@@ -1241,6 +1402,7 @@ function RecruiterDashboardView() {
             value={data.metrics.totalApplicants}
             context="Scoped to your company drives"
             icon={<FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
+            to="/pipeline?tab=applications"
             staggerMs={70}
           />
           <KpiMetricTile
@@ -1248,6 +1410,7 @@ function RecruiterDashboardView() {
             value={data.metrics.upcomingInterviews}
             context={`${data.metrics.shortlistedOrInterviewing} candidates in review`}
             icon={<Clock className="h-4 w-4" aria-hidden="true" />}
+            to="/pipeline?tab=interviews"
             staggerMs={140}
           />
           <KpiMetricTile
@@ -1255,41 +1418,33 @@ function RecruiterDashboardView() {
             value={data.metrics.verifiedTalentPool}
             context="Opted-in candidates with college stamps"
             icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+            to="/talent"
             staggerMs={210}
           />
         </>
       }
+      tabs={
+        <HubTabBar
+          ariaLabel="Recruiter dashboard sections"
+          activeId={activeTab}
+          onChange={setTab}
+          tabs={[
+            { id: 'overview', label: 'Hiring Desk', count: data.recentApplications.length },
+            { id: 'analytics', label: 'Funnel & Candidates', count: data.topVerifiedCandidates.length },
+          ]}
+        />
+      }
+      balancedGrid={activeTab === 'analytics'}
       primarySection={
-        <>
-
-          <ChartTableCard
-            title="Applicants by Department"
-            subtitle={`Distribution and academic standing of applicants for ${data.companyName} roles.`}
-            rows={data.departmentBreakdown}
-            columns={deptColumns}
-            getRowKey={(row) => row.department}
-            tableCaption="Company applicants by department"
-            emptyTitle="No applicants segmented yet"
-            emptyDescription="Department representation appears once students apply to your drives."
-            renderChart={() => (
-              <VerticalBarChart
-                ariaLabel={`${data.companyName} applicants by department`}
-                primaryLabel="Applicants"
-                items={data.departmentBreakdown.map((d) => ({
-                  id: d.department,
-                  label: d.department,
-                  shortLabel: shortenDepartment(d.department),
-                  value: d.count,
-                  valueLabel: String(d.count),
-                  detail: `Avg CGPA ${d.avgCgpa.toFixed(2)}`,
-                }))}
-              />
-            )}
-          />
-
+        activeTab === 'overview' ? (
           <SurfaceCard>
             <div className="mb-4 flex items-center justify-between gap-3">
-              <Heading level={2}>{data.companyName} Applicant Pipeline</Heading>
+              <div>
+                <Heading level={2}>{data.companyName} Applicant Pipeline</Heading>
+                <Text muted size="xs">
+                  Click any candidate row to jump straight to their application dossier.
+                </Text>
+              </div>
               <Link to="/pipeline?tab=applications" className="text-xs font-medium text-[var(--primary)] hover:underline">
                 Manage candidates
               </Link>
@@ -1298,7 +1453,9 @@ function RecruiterDashboardView() {
               caption="Company applicant pipeline"
               rows={data.recentApplications}
               getRowKey={(row) => row.id}
-              onRowClick={() => navigate('/pipeline?tab=applications')}
+              onRowClick={(row) =>
+                navigate(`/pipeline?tab=applications&search=${encodeURIComponent(row.studentName)}`)
+              }
               emptyTitle={`No active applications for ${data.companyName} yet`}
               emptyDescription="Eligible students applying to your campus roles will appear here."
               columns={[
@@ -1330,128 +1487,180 @@ function RecruiterDashboardView() {
               ]}
             />
           </SurfaceCard>
-        </>
+        ) : (
+          <>
+            <ChartTableCard
+              title="Applicants by Department"
+              subtitle={`Distribution and academic standing of applicants for ${data.companyName} roles.`}
+              rows={data.departmentBreakdown}
+              columns={deptColumns}
+              getRowKey={(row) => row.department}
+              onRowClick={(row) =>
+                navigate(`/pipeline?tab=applications&department=${encodeURIComponent(row.department)}`)
+              }
+              tableCaption="Company applicants by department"
+              emptyTitle="No applicants segmented yet"
+              emptyDescription="Department representation appears once students apply to your drives."
+              renderChart={() => (
+                <VerticalBarChart
+                  ariaLabel={`${data.companyName} applicants by department`}
+                  primaryLabel="Applicants"
+                  items={data.departmentBreakdown.map((d) => ({
+                    id: d.department,
+                    label: d.department,
+                    shortLabel: shortenDepartment(d.department),
+                    value: d.count,
+                    valueLabel: String(d.count),
+                    detail: `Avg CGPA ${d.avgCgpa.toFixed(2)}`,
+                  }))}
+                />
+              )}
+            />
+
+            <ChartTableCard
+              title="Pipeline Stage Funnel"
+              subtitle="Step-to-step candidate retention across your company hiring stages."
+              rows={data.pipelineBreakdown}
+              columns={pipelineColumns}
+              getRowKey={(row) => row.status}
+              tableCaption="Recruiter pipeline stages"
+              onRowClick={(row) =>
+                navigate(`/pipeline?tab=applications&status=${encodeURIComponent(row.status)}`)
+              }
+              renderChart={() => (
+                <FunnelFlowChart
+                  ariaLabel={`${data.companyName} pipeline stage funnel`}
+                  steps={data.pipelineBreakdown.map((item) => ({
+                    id: item.status,
+                    label: formatStageLabel(item.status),
+                    count: item.count,
+                  }))}
+                />
+              )}
+            />
+          </>
+        )
       }
       secondarySection={
-        <>
-          {data.talentPolicyBreakdown && (
+        activeTab === 'overview' ? (
+          <>
+            {data.talentPolicyBreakdown && (
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Heading level={3}>Talent Pool Availability</Heading>
+                  <Link to="/talent" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                    Filter pool
+                  </Link>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                  <Link
+                    to="/talent?eligibility=unplaced"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <span className="text-[var(--muted-foreground)]">Unplaced &amp; Open</span>
+                    <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
+                      {data.talentPolicyBreakdown.unplacedCount}
+                    </span>
+                  </Link>
+                  <Link
+                    to="/talent?eligibility=upgrade_eligible"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <span className="text-[var(--muted-foreground)]">Upgrade Eligible</span>
+                    <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
+                      {data.talentPolicyBreakdown.upgradeEligibleCount}
+                    </span>
+                  </Link>
+                  <Link
+                    to="/talent"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <span className="text-[var(--muted-foreground)]">Total Consenting Pool</span>
+                    <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                      {data.talentPolicyBreakdown.totalConsenting}
+                    </span>
+                  </Link>
+                </div>
+              </SurfaceCard>
+            )}
+
             <SurfaceCard className="space-y-3">
               <div className="flex items-center justify-between">
-                <Heading level={3}>Talent Pool Availability</Heading>
-                <Link to="/talent" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                  Filter pool
+                <Heading level={3}>Recruiter Funnel Actions</Heading>
+                <Link to="/pipeline?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Offers &amp; Pipeline →
                 </Link>
               </div>
               <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="text-[var(--muted-foreground)]">Unplaced & Open</span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
-                    {data.talentPolicyBreakdown.unplacedCount}
+                <Link
+                  to="/talent?shortlisted=1"
+                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                    <Bookmark className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                    Shortlisted Candidates
                   </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="text-[var(--muted-foreground)]">Upgrade Eligible</span>
-                  <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
-                    {data.talentPolicyBreakdown.upgradeEligibleCount}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <span className="text-[var(--muted-foreground)]">Total Consenting Pool</span>
                   <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                    {data.talentPolicyBreakdown.totalConsenting}
+                    {data.metrics.shortlistedCount ?? 0}
                   </span>
-                </div>
-              </div>
-            </SurfaceCard>
-          )}
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Heading level={3}>Recruiter Funnel Actions</Heading>
-              <Link to="/pipeline?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Offers & Pipeline →
-              </Link>
-            </div>
-            <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-              <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                  <Bookmark className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-                  Shortlisted Candidates
-                </span>
-                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                  {data.metrics.shortlistedCount ?? 0}
-                </span>
-              </div>
-              <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                  <Send className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-                  Direct Invites Sent
-                </span>
-                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                  {data.metrics.invitesSentCount ?? 0}
-                </span>
-              </div>
-              <div className="flex items-center justify-between px-3.5 py-2.5">
-                <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
-                  <Award className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                  Company Offers Extended
-                </span>
-                <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
-                  {data.metrics.companyOffersCount ?? 0}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => navigate('/talent')}>
-                Shortlist & Invite
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate('/analytics')}>
-                Hiring Analytics
-              </Button>
-            </div>
-          </SurfaceCard>
-
-          {data.companyProfile && (
-            <SurfaceCard className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-                <span className="inline-flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                  {data.companyProfile.industry}
-                </span>
-                <Link to="/drives?tab=companies" className="font-medium text-[var(--primary)] hover:underline">
-                  Edit Profile
+                </Link>
+                <Link
+                  to="/talent"
+                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                    <Send className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                    Direct Invites Sent
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                    {data.metrics.invitesSentCount ?? 0}
+                  </span>
+                </Link>
+                <Link
+                  to="/pipeline?tab=offers"
+                  className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                    <Award className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
+                    Company Offers Extended
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
+                    {data.metrics.companyOffersCount ?? 0}
+                  </span>
                 </Link>
               </div>
-              <Heading level={3}>{data.companyProfile.name}</Heading>
-              <Text muted size="xs">
-                {data.companyProfile.overview}
-              </Text>
-              <p className="text-xs font-medium text-[var(--foreground)]">
-                HQ: {data.companyProfile.headquarters} · {data.companyProfile.tier}
-              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => navigate('/talent')}>
+                  Shortlist &amp; Invite
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => navigate('/analytics')}>
+                  Hiring Analytics
+                </Button>
+              </div>
             </SurfaceCard>
-          )}
 
-          <ChartTableCard
-            title="Pipeline Stage Funnel"
-            subtitle="Step-to-step candidate retention across your company hiring stages."
-            rows={data.pipelineBreakdown}
-            columns={pipelineColumns}
-            getRowKey={(row) => row.status}
-            tableCaption="Recruiter pipeline stages"
-            onRowClick={() => navigate('/pipeline')}
-            renderChart={() => (
-              <FunnelFlowChart
-                ariaLabel={`${data.companyName} pipeline stage funnel`}
-                steps={data.pipelineBreakdown.map((item) => ({
-                  id: item.status,
-                  label: formatStageLabel(item.status),
-                  count: item.count,
-                }))}
-              />
+            {data.companyProfile && (
+              <SurfaceCard className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+                  <span className="inline-flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                    {data.companyProfile.industry}
+                  </span>
+                  <Link to="/drives?tab=companies" className="font-medium text-[var(--primary)] hover:underline">
+                    Edit Profile
+                  </Link>
+                </div>
+                <Heading level={3}>{data.companyProfile.name}</Heading>
+                <Text muted size="xs">
+                  {data.companyProfile.overview}
+                </Text>
+                <p className="text-xs font-medium text-[var(--foreground)]">
+                  HQ: {data.companyProfile.headquarters} · {data.companyProfile.tier}
+                </p>
+              </SurfaceCard>
             )}
-          />
-
+          </>
+        ) : (
           <SurfaceCard className="space-y-3">
             <div className="flex items-center justify-between">
               <Heading level={3}>Top Verified Candidates</Heading>
@@ -1461,25 +1670,30 @@ function RecruiterDashboardView() {
             </div>
             <ul className="divide-y divide-[var(--border)]">
               {data.topVerifiedCandidates.map((candidate) => (
-                <li key={candidate.profile.id} className="py-3 first:pt-0 last:pb-0 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[var(--foreground)]">
-                      {candidate.profile.fullName}
+                <li key={candidate.profile.id} className="py-1.5 first:pt-0 last:pb-0">
+                  <Link
+                    to={`/talent?search=${encodeURIComponent(candidate.profile.fullName)}`}
+                    className="block space-y-1.5 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-[var(--foreground)]">
+                        {candidate.profile.fullName}
+                      </p>
+                      <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
+                        {candidate.profile.cgpa.toFixed(2)} CGPA
+                      </span>
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {candidate.profile.department} · {candidate.verifiedProjectCount} verified projects ·{' '}
+                      {candidate.verifiedAchievementCount} verified awards
                     </p>
-                    <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
-                      {candidate.profile.cgpa.toFixed(2)} CGPA
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--muted-foreground)]">
-                    {candidate.profile.department} · {candidate.verifiedProjectCount} verified projects ·{' '}
-                    {candidate.verifiedAchievementCount} verified awards
-                  </p>
-                  <VerificationBadge status="verified" />
+                    <VerificationBadge status="verified" />
+                  </Link>
                 </li>
               ))}
             </ul>
           </SurfaceCard>
-        </>
+        )
       }
     />
   );
@@ -1487,6 +1701,22 @@ function RecruiterDashboardView() {
 
 function StaffDashboardView() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: StaffTab = rawTab === 'coverage' ? 'coverage' : 'overview';
+
+  const setTab = (next: StaffTab) => {
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      if (next === 'overview') {
+        updated.delete('tab');
+      } else {
+        updated.set('tab', next);
+      }
+      return updated;
+    });
+  };
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', 'staff'],
     queryFn: () => apiRequest<StaffDashboardSummary>('/api/dashboard/staff'),
@@ -1634,6 +1864,7 @@ function StaffDashboardView() {
               value={activeOutreachCount}
               context={`${outreachLeads.length} total corporate contacts tracked`}
               icon={<Building2 className="h-4 w-4" aria-hidden="true" />}
+              to="/drives?tab=outreach"
               staggerMs={0}
             />
             <KpiMetricTile
@@ -1641,6 +1872,7 @@ function StaffDashboardView() {
               value={data.metrics.openDrives}
               context={`${data.metrics.totalApplications} total applications in pipeline`}
               icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+              to="/drives"
               staggerMs={70}
             />
             <KpiMetricTile
@@ -1648,6 +1880,7 @@ function StaffDashboardView() {
               value={`${data.metrics.interviewsScheduled} / ${data.metrics.offersIssued}`}
               context="Scheduled interviews vs formal offers issued"
               icon={<CalendarClock className="h-4 w-4" aria-hidden="true" />}
+              to="/pipeline?tab=interviews"
               staggerMs={140}
             />
             <KpiMetricTile
@@ -1655,6 +1888,7 @@ function StaffDashboardView() {
               value={`${verifiedStudentsCount}/${totalDepartmentStudents}`}
               context={`${data.metrics.pendingVerifications} pending verification claims`}
               icon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
+              to="/roster?tab=readiness"
               staggerMs={210}
             />
           </>
@@ -1665,6 +1899,7 @@ function StaffDashboardView() {
               value={data.metrics.pendingVerifications}
               context="Total projects, awards, PDFs & marks queued"
               icon={<ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+              to="/verifications?tab=claims"
               staggerMs={0}
             />
             <KpiMetricTile
@@ -1672,6 +1907,7 @@ function StaffDashboardView() {
               value={pendingDocuments}
               context="Uploaded resume & transcript PDFs to review"
               icon={<FileText className="h-4 w-4" aria-hidden="true" />}
+              to="/verifications?tab=claims&category=document"
               staggerMs={70}
             />
             <KpiMetricTile
@@ -1679,6 +1915,7 @@ function StaffDashboardView() {
               value={pendingAcademicClaims}
               context="CGPA, 10th & 12th score attestations"
               icon={<GraduationCap className="h-4 w-4" aria-hidden="true" />}
+              to="/verifications?tab=claims&category=academic"
               staggerMs={140}
             />
             <KpiMetricTile
@@ -1686,77 +1923,147 @@ function StaffDashboardView() {
               value={`${verifiedStudentsCount}/${totalDepartmentStudents}`}
               context="Students with faculty-attested academic records"
               icon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
+              to="/roster"
               staggerMs={210}
             />
           </>
         )
       }
+      tabs={
+        <HubTabBar
+          ariaLabel="Placement staff dashboard sections"
+          activeId={activeTab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'overview',
+              label: isCampusOfficer ? 'Operations Desk' : 'Verification Desk',
+              count: data.metrics.pendingVerifications,
+            },
+            {
+              id: 'coverage',
+              label: 'Department Coverage',
+              count: data.departmentBreakdown.length,
+            },
+          ]}
+        />
+      }
+      balancedGrid={activeTab === 'overview'}
       primarySection={
-        <>
-          {data.metrics.pendingVerifications > 0 ? (
-            <Alert
-              tone="warning"
-              title={`${data.metrics.pendingVerifications} student dossier claim(s) awaiting ${
-                isCampusOfficer ? 'ledger / officer' : 'faculty'
-              } authentication`}
-              description="Inspect PDF resumes & transcripts alongside academic CGPA/marks, KLE Tech certifications, and project repos."
-              action={
-                <Button size="sm" variant="primary" onClick={() => navigate('/verifications')}>
-                  Open Verify Desk
-                </Button>
-              }
-            />
-          ) : (
-            <Alert
-              tone="success"
-              title="All student verification claims in scope are clear"
-              description="New student PDF uploads, CGPA edits, and portfolio claims will automatically route here."
-              action={
-                <Button size="sm" variant="outline" onClick={() => navigate('/roster')}>
-                  View Cohort Roster
-                </Button>
-              }
-            />
-          )}
+        activeTab === 'overview' ? (
+          <>
+            {data.metrics.pendingVerifications > 0 ? (
+              <Alert
+                tone="warning"
+                title={`${data.metrics.pendingVerifications} student dossier claim(s) awaiting ${
+                  isCampusOfficer ? 'ledger / officer' : 'faculty'
+                } authentication`}
+                description="Inspect PDF resumes & transcripts alongside academic CGPA/marks, KLE Tech certifications, and project repos."
+                action={
+                  <Button size="sm" variant="primary" onClick={() => navigate('/verifications')}>
+                    Open Verify Desk
+                  </Button>
+                }
+              />
+            ) : (
+              <Alert
+                tone="success"
+                title="All student verification claims in scope are clear"
+                description="New student PDF uploads, CGPA edits, and portfolio claims will automatically route here."
+                action={
+                  <Button size="sm" variant="outline" onClick={() => navigate('/roster')}>
+                    View Cohort Roster
+                  </Button>
+                }
+              />
+            )}
 
-          {data.policyConfig && (
-            <SurfaceCard padding="sm" className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5 text-xs">
-                <p className="font-semibold text-[var(--foreground)]">
-                  Active Campus Policy Rules (Reference)
-                </p>
-                <p className="font-mono tabular-nums text-[var(--muted-foreground)]">
-                  Dream ≥ {formatLpa(data.policyConfig.dreamMinInr)} · Super-Dream ≥{' '}
-                  {formatLpa(data.policyConfig.superDreamMinInr)} · Max{' '}
-                  {data.policyConfig.maxActiveApplications} active apps ·{' '}
-                  {data.policyConfig.upgradeMultiplier.toFixed(2)}x upgrade rule
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => navigate(isCampusOfficer ? '/pipeline' : '/verifications')}
-                >
-                  {isCampusOfficer ? 'Manage Pipeline' : 'Batch Verify'}
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => navigate('/roster')}>
-                  Export Roster
-                </Button>
-              </div>
-            </SurfaceCard>
-          )}
+            {data.policyConfig && (
+              <SurfaceCard padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-semibold text-[var(--foreground)]">
+                    Active Campus Policy Rules (Reference)
+                  </p>
+                  <p className="font-mono tabular-nums text-[var(--muted-foreground)]">
+                    Dream ≥ {formatLpa(data.policyConfig.dreamMinInr)} · Super-Dream ≥{' '}
+                    {formatLpa(data.policyConfig.superDreamMinInr)} · Max{' '}
+                    {data.policyConfig.maxActiveApplications} active apps ·{' '}
+                    {data.policyConfig.upgradeMultiplier.toFixed(2)}x upgrade rule
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(isCampusOfficer ? '/pipeline' : '/verifications')}
+                  >
+                    {isCampusOfficer ? 'Manage Pipeline' : 'Batch Verify'}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => navigate('/roster')}>
+                    Export Roster
+                  </Button>
+                </div>
+              </SurfaceCard>
+            )}
 
+            {isCampusOfficer && (
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Heading level={3}>Corporate Outreach Pipeline</Heading>
+                  <Link
+                    to="/drives?tab=outreach"
+                    className="text-xs font-medium text-[var(--primary)] hover:underline"
+                  >
+                    Open tracker →
+                  </Link>
+                </div>
+                {outreachLeads.length === 0 ? (
+                  <Text muted size="xs">No corporate outreach leads logged yet.</Text>
+                ) : (
+                  <ul className="divide-y divide-[var(--border)]">
+                    {outreachLeads.slice(0, 4).map((lead) => (
+                      <li key={lead.id} className="py-1 first:pt-0 last:pb-0">
+                        <Link
+                          to={`/drives?tab=outreach&search=${encodeURIComponent(lead.companyName)}`}
+                          className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                              {lead.companyName}
+                            </p>
+                            <p className="truncate text-xs text-[var(--muted-foreground)]">
+                              {lead.hrContactName} · {lead.targetRoles[0] ?? lead.industry}
+                            </p>
+                          </div>
+                          <Badge
+                            tone={
+                              lead.stage === 'drive_scheduled' || lead.stage === 'onboarded'
+                                ? 'success'
+                                : lead.stage === 'jd_received'
+                                  ? 'info'
+                                  : 'warning'
+                            }
+                            label={lead.stage.replace(/_/g, ' ')}
+                          />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </SurfaceCard>
+            )}
+          </>
+        ) : (
           <ChartTableCard
             title={
               isCampusOfficer ? 'Campus-Wide Department Coverage' : 'Department Verified Coverage'
             }
-            subtitle="Student activity and faculty-verified dossier coverage across departments in scope."
+            subtitle="Student activity and faculty-verified dossier coverage across departments in scope. Click any row to open that department roster."
             rows={data.departmentBreakdown}
             columns={deptColumns}
             getRowKey={(row) => row.department}
             tableCaption="Department applications and verified items"
-            onRowClick={() => navigate('/verifications')}
+            onRowClick={(row) => navigate(`/roster?department=${encodeURIComponent(row.department)}`)}
             renderChart={() => (
               <VerticalBarChart
                 ariaLabel="Department verified portfolios and applications"
@@ -1772,129 +2079,93 @@ function StaffDashboardView() {
               />
             )}
           />
-        </>
+        )
       }
       secondarySection={
-        <>
-          {isCampusOfficer && (
+        activeTab === 'overview' ? (
+          <>
             <SurfaceCard className="space-y-3">
               <div className="flex items-center justify-between">
-                <Heading level={3}>Corporate Outreach Pipeline</Heading>
-                <Link
-                  to="/drives?tab=outreach"
-                  className="text-xs font-medium text-[var(--primary)] hover:underline"
-                >
-                  Open tracker →
+                <Heading level={3}>Active Campus Drives</Heading>
+                <Link to="/drives" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  View drives →
                 </Link>
               </div>
-              {outreachLeads.length === 0 ? (
-                <Text muted size="xs">No corporate outreach leads logged yet.</Text>
+              {data.activeDrives.length === 0 ? (
+                <Text muted size="xs">No open campus drives currently scheduled.</Text>
               ) : (
                 <ul className="divide-y divide-[var(--border)]">
-                  {outreachLeads.slice(0, 4).map((lead) => (
-                    <li
-                      key={lead.id}
-                      className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                          {lead.companyName}
-                        </p>
-                        <p className="truncate text-xs text-[var(--muted-foreground)]">
-                          {lead.hrContactName} · {lead.targetRoles[0] ?? lead.industry}
-                        </p>
-                      </div>
-                      <Badge
-                        tone={
-                          lead.stage === 'drive_scheduled' || lead.stage === 'onboarded'
-                            ? 'success'
-                            : lead.stage === 'jd_received'
-                              ? 'info'
-                              : 'warning'
-                        }
-                        label={lead.stage.replace(/_/g, ' ')}
-                      />
+                  {data.activeDrives.map((drive) => (
+                    <li key={drive.id} className="py-1 first:pt-0 last:pb-0">
+                      <Link
+                        to={`/drives?driveId=${drive.id}`}
+                        className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                            {drive.companyName}
+                          </p>
+                          <p className="truncate text-xs text-[var(--muted-foreground)]">
+                            {formatRoleTitle(drive.roleTitle)} ·{' '}
+                            {drive.minCgpa > 0 ? `Min ${drive.minCgpa.toFixed(2)} CGPA` : 'CGPA Unpublished'}
+                          </p>
+                        </div>
+                        <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)] shrink-0">
+                          {formatDriveCompensation(drive)}
+                        </span>
+                      </Link>
                     </li>
                   ))}
                 </ul>
               )}
             </SurfaceCard>
-          )}
 
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Heading level={3}>Active Campus Drives</Heading>
-              <Link to="/drives" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                View drives →
-              </Link>
-            </div>
-            {data.activeDrives.length === 0 ? (
-              <Text muted size="xs">No open campus drives currently scheduled.</Text>
-            ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {data.activeDrives.map((drive) => (
-                  <li
-                    key={drive.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                        {drive.companyName}
-                      </p>
-                      <p className="truncate text-xs text-[var(--muted-foreground)]">
-                        {formatRoleTitle(drive.roleTitle)} ·{' '}
-                        {drive.minCgpa > 0 ? `Min ${drive.minCgpa.toFixed(2)} CGPA` : 'CGPA Unpublished'}
-                      </p>
-                    </div>
-                    <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)] shrink-0">
-                      {formatDriveCompensation(drive)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
-                <Heading level={3}>{isCampusOfficer ? 'Campus Notices' : 'Department Notices'}</Heading>
+            <SurfaceCard className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Megaphone className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+                  <Heading level={3}>{isCampusOfficer ? 'Campus Notices' : 'Department Notices'}</Heading>
+                </div>
+                <Link to="/notifications" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Broadcast →
+                </Link>
               </div>
-              <Link to="/notifications" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Broadcast →
-              </Link>
-            </div>
-            {(data.recentAnnouncements?.length ?? 0) === 0 ? (
-              <Text muted size="xs">No recent announcements published.</Text>
-            ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {data.recentAnnouncements?.slice(0, 3).map((ann) => (
-                  <li key={ann.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                        {ann.title}
-                      </p>
-                      <Badge
-                        tone={
-                          ann.priority === 'urgent'
-                            ? 'error'
-                            : ann.priority === 'important'
-                              ? 'warning'
-                              : 'neutral'
-                        }
-                        label={ann.priority}
-                      />
-                    </div>
-                    <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
-                      {ann.message}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
-        </>
+              {(data.recentAnnouncements?.length ?? 0) === 0 ? (
+                <Text muted size="xs">No recent announcements published.</Text>
+              ) : (
+                <ul className="divide-y divide-[var(--border)]">
+                  {data.recentAnnouncements?.slice(0, 3).map((ann) => (
+                    <li key={ann.id} className="py-1 first:pt-0 last:pb-0">
+                      <Link
+                        to={ann.actionUrl ?? '/notifications?tab=announcements'}
+                        className="block space-y-1 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                            {ann.title}
+                          </p>
+                          <Badge
+                            tone={
+                              ann.priority === 'urgent'
+                                ? 'error'
+                                : ann.priority === 'important'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                            label={ann.priority}
+                          />
+                        </div>
+                        <p className="line-clamp-2 text-xs text-[var(--muted-foreground)]">
+                          {ann.message}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SurfaceCard>
+          </>
+        ) : undefined
       }
     />
   );
@@ -1902,6 +2173,22 @@ function StaffDashboardView() {
 
 function AdminDashboardView() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const activeTab: AdminTab = rawTab === 'outcomes' ? 'outcomes' : 'overview';
+
+  const setTab = (next: AdminTab) => {
+    setSearchParams((prev) => {
+      const updated = new URLSearchParams(prev);
+      if (next === 'overview') {
+        updated.delete('tab');
+      } else {
+        updated.set('tab', next);
+      }
+      return updated;
+    });
+  };
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', 'admin'],
     queryFn: () => apiRequest<AdminDashboardSummary>('/api/dashboard/admin/summary'),
@@ -2020,7 +2307,7 @@ function AdminDashboardView() {
           <Button
             variant="outline"
             leftIcon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => navigate('/governance?tab=users')}
+            onClick={() => navigate('/governance?tab=users&status=pending_approval')}
           >
             Governance ({data.metrics.pendingUserApprovals ?? 0})
           </Button>
@@ -2050,6 +2337,7 @@ function AdminDashboardView() {
             value={`${data.metrics.placementRatePercent}%`}
             context={`${data.metrics.placedStudents} of ${data.metrics.totalStudents} eligible students`}
             icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+            to="/roster"
             staggerMs={0}
           />
           <KpiMetricTile
@@ -2065,6 +2353,7 @@ function AdminDashboardView() {
                 : 'Awaiting accepted offers'
             }
             icon={<Award className="h-4 w-4" aria-hidden="true" />}
+            to="/roster?tab=offers"
             staggerMs={70}
           />
           <KpiMetricTile
@@ -2072,6 +2361,7 @@ function AdminDashboardView() {
             value={data.metrics.verifiedPortfolioItems}
             context={`${data.metrics.totalOffersAccepted} accepted offers across campus`}
             icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+            to="/verifications?tab=claims&status=verified"
             staggerMs={140}
           />
           <KpiMetricTile
@@ -2079,51 +2369,107 @@ function AdminDashboardView() {
             value={data.metrics.auditEventsCount}
             context={`${data.metrics.pendingDeletionRequests} pending privacy erasure · ${data.metrics.pendingUserApprovals ?? 0} pending approvals`}
             icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
+            to="/governance?tab=audit"
             staggerMs={210}
           />
         </>
       }
+      tabs={
+        <HubTabBar
+          ariaLabel="Executive governance sections"
+          activeId={activeTab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'overview',
+              label: 'Executive Pulse',
+              count: (data.metrics.pendingUserApprovals ?? 0) + data.metrics.pendingDeletionRequests,
+            },
+            {
+              id: 'outcomes',
+              label: 'Cohort & Tiers',
+              count: data.departmentBreakdown.length,
+            },
+          ]}
+        />
+      }
+      balancedGrid={activeTab === 'outcomes'}
       primarySection={
-        <>
-          {(data.metrics.pendingUserApprovals ?? 0) > 0 && (
-            <Alert
-              tone="warning"
-              title={`${data.metrics.pendingUserApprovals} faculty / recruiter signup request(s) awaiting Dean approval`}
-              description="Review new faculty verifier and company recruiter registrations before granting portal access."
-              action={
-                <Button size="sm" variant="primary" onClick={() => navigate('/governance?tab=users')}>
-                  Review User Queue
-                </Button>
-              }
-            />
-          )}
+        activeTab === 'overview' ? (
+          <>
+            {(data.metrics.pendingUserApprovals ?? 0) > 0 && (
+              <Alert
+                tone="warning"
+                title={`${data.metrics.pendingUserApprovals} faculty / recruiter signup request(s) awaiting Dean approval`}
+                description="Review new faculty verifier and company recruiter registrations before granting portal access."
+                action={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => navigate('/governance?tab=users&status=pending_approval')}
+                  >
+                    Review User Queue
+                  </Button>
+                }
+              />
+            )}
 
-          <SurfaceCard variant="panel" staggerMs={90} className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <Heading level={2}>Offer Conversion 3D Skyline</Heading>
-              <Link to="/roster?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Inspect offers
-              </Link>
-            </div>
-            <HiringSkyline3D
-              ariaLabel="Executive offer status 3D skyline"
-              items={data.offerStatusBreakdown.map((o) => ({
-                id: o.status,
-                label: formatStageLabel(o.status),
-                count: o.count,
-                detail: o.avgPackage > 0 ? `Avg ${formatLpa(o.avgPackage)}` : undefined,
-              }))}
-            />
-          </SurfaceCard>
+            <SurfaceCard variant="panel" staggerMs={90} className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Heading level={2}>Offer Conversion 3D Skyline</Heading>
+                <Link to="/roster?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Inspect offers
+                </Link>
+              </div>
+              <HiringSkyline3D
+                ariaLabel="Executive offer status 3D skyline"
+                items={data.offerStatusBreakdown.map((o) => ({
+                  id: o.status,
+                  label: formatStageLabel(o.status),
+                  count: o.count,
+                  detail: o.avgPackage > 0 ? `Avg ${formatLpa(o.avgPackage)}` : undefined,
+                }))}
+              />
+            </SurfaceCard>
 
+            <SurfaceCard className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Heading level={3}>Recent Offer Decisions</Heading>
+                <Link to="/roster?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  All offers
+                </Link>
+              </div>
+              <ul className="divide-y divide-[var(--border)]">
+                {data.recentOffers.map((offer) => (
+                  <li key={offer.id} className="py-1 first:pt-0 last:pb-0">
+                    <Link
+                      to={`/roster?tab=offers&search=${encodeURIComponent(offer.studentName)}`}
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-2 -mx-2 transition-colors hover:bg-[var(--surface-muted)]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[var(--foreground)]">
+                          {offer.studentName}
+                        </p>
+                        <p className="truncate text-xs text-[var(--muted-foreground)]">
+                          {offer.companyName} · {formatOfferCompensation(offer)}
+                        </p>
+                      </div>
+                      <StatusBadge status={offer.status} kind="offer" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </SurfaceCard>
+          </>
+        ) : (
           <ChartTableCard
             title="Department Placement Outcomes"
-            subtitle="Compare total cohort size vs placed students visually or inspect exact CTC averages in table mode."
+            subtitle="Compare total cohort size vs placed students visually or click any row to inspect that department roster."
             rows={data.departmentBreakdown}
             columns={deptColumns}
             getRowKey={(row) => row.department}
             tableCaption="Department placement metrics"
-            onRowClick={() => navigate('/roster')}
+            onRowClick={(row) => navigate(`/roster?department=${encodeURIComponent(row.department)}`)}
             renderChart={() => (
               <VerticalBarChart
                 ariaLabel="Department cohort size versus placed students"
@@ -2140,47 +2486,98 @@ function AdminDashboardView() {
               />
             )}
           />
-        </>
+        )
       }
       secondarySection={
-        <>
-          {data.tierDistribution && (
+        activeTab === 'overview' ? (
+          <>
+            {data.tierDistribution && (
+              <SurfaceCard className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Heading level={3}>Accepted Offers by Tier</Heading>
+                  <Link to="/governance?tab=policy" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                    Policy &amp; Waivers →
+                  </Link>
+                </div>
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+                  <Link
+                    to="/roster?tab=offers&tier=standard"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <CompensationTierBadge tier="standard" />
+                    <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                      {data.tierDistribution.standard} accepted
+                    </span>
+                  </Link>
+                  <Link
+                    to="/roster?tab=offers&tier=dream"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <CompensationTierBadge tier="dream" />
+                    <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
+                      {data.tierDistribution.dream} accepted
+                    </span>
+                  </Link>
+                  <Link
+                    to="/roster?tab=offers&tier=super_dream"
+                    className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-[var(--surface-muted)]"
+                  >
+                    <CompensationTierBadge tier="super_dream" />
+                    <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
+                      {data.tierDistribution.superDream} accepted
+                    </span>
+                  </Link>
+                </div>
+                {data.policyConfig && (
+                  <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
+                    Cap {data.policyConfig.maxActiveApplications} apps · Upgrade ≥{' '}
+                    {data.policyConfig.upgradeMultiplier.toFixed(2)}x CTC
+                  </p>
+                )}
+              </SurfaceCard>
+            )}
+
             <SurfaceCard className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <Heading level={3}>Accepted Offers by Tier</Heading>
-                <Link to="/governance?tab=policy" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                  Policy & Waivers →
+              <div className="flex items-center justify-between">
+                <Heading level={3}>Privacy Deletion Queue</Heading>
+                <Link to="/governance?tab=deletions" className="text-xs font-medium text-[var(--primary)] hover:underline">
+                  Review
                 </Link>
               </div>
-              <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <CompensationTierBadge tier="standard" />
-                  <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                    {data.tierDistribution.standard} accepted
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <CompensationTierBadge tier="dream" />
-                  <span className="font-mono font-semibold tabular-nums text-[var(--primary)]">
-                    {data.tierDistribution.dream} accepted
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5">
-                  <CompensationTierBadge tier="super_dream" />
-                  <span className="font-mono font-semibold tabular-nums text-[var(--success)]">
-                    {data.tierDistribution.superDream} accepted
-                  </span>
-                </div>
-              </div>
-              {data.policyConfig && (
-                <p className="font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
-                  Cap {data.policyConfig.maxActiveApplications} apps · Upgrade ≥{' '}
-                  {data.policyConfig.upgradeMultiplier.toFixed(2)}x CTC
-                </p>
+              {data.deletionRequests.length === 0 ? (
+                <Text muted size="xs">No active deletion requests.</Text>
+              ) : (
+                <ul className="space-y-2.5">
+                  {data.deletionRequests.map((req) => (
+                    <li key={req.id}>
+                      <Link
+                        to="/governance?tab=deletions"
+                        className="block rounded-[var(--radius-md)] border border-[var(--border)] p-3 transition-colors hover:border-[var(--primary)]/50 hover:bg-[var(--surface-muted)]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--foreground)]">
+                            {req.userEmail}
+                          </span>
+                          <Badge
+                            tone={
+                              req.status === 'completed'
+                                ? 'success'
+                                : req.status === 'cancelled'
+                                  ? 'error'
+                                  : 'warning'
+                            }
+                            label={req.status}
+                          />
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--muted-foreground)]">{req.reason}</p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
             </SurfaceCard>
-          )}
-
+          </>
+        ) : (
           <ChartTableCard
             title="Offer Decisions Breakdown"
             subtitle="Distribution of formal campus offers across response statuses."
@@ -2188,7 +2585,7 @@ function AdminDashboardView() {
             columns={offerColumns}
             getRowKey={(row) => row.status}
             tableCaption="Offer status distribution"
-            onRowClick={() => navigate('/roster?tab=offers')}
+            onRowClick={(row) => navigate(`/roster?tab=offers&status=${encodeURIComponent(row.status)}`)}
             renderChart={() => (
               <DonutBreakdownChart
                 ariaLabel="Campus offer status breakdown"
@@ -2209,72 +2606,7 @@ function AdminDashboardView() {
               />
             )}
           />
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Heading level={3}>Recent Offer Decisions</Heading>
-              <Link to="/roster?tab=offers" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                All offers
-              </Link>
-            </div>
-            <ul className="divide-y divide-[var(--border)]">
-              {data.recentOffers.map((offer) => (
-                <li
-                  key={offer.id}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-                      {offer.studentName}
-                    </p>
-                    <p className="truncate text-xs text-[var(--muted-foreground)]">
-                      {offer.companyName} · {formatOfferCompensation(offer)}
-                    </p>
-                  </div>
-                  <StatusBadge status={offer.status} kind="offer" />
-                </li>
-              ))}
-            </ul>
-          </SurfaceCard>
-
-          <SurfaceCard className="space-y-3">
-            <div className="flex items-center justify-between">
-              <Heading level={3}>Privacy Deletion Queue</Heading>
-              <Link to="/governance?tab=deletions" className="text-xs font-medium text-[var(--primary)] hover:underline">
-                Review
-              </Link>
-            </div>
-            {data.deletionRequests.length === 0 ? (
-              <Text muted size="xs">No active deletion requests.</Text>
-            ) : (
-              <ul className="space-y-2.5">
-                {data.deletionRequests.map((req) => (
-                  <li
-                    key={req.id}
-                    className="rounded-[var(--radius-md)] border border-[var(--border)] p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[var(--foreground)]">
-                        {req.userEmail}
-                      </span>
-                      <Badge
-                        tone={
-                          req.status === 'completed'
-                            ? 'success'
-                            : req.status === 'cancelled'
-                              ? 'error'
-                              : 'warning'
-                        }
-                        label={req.status}
-                      />
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted-foreground)]">{req.reason}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SurfaceCard>
-        </>
+        )
       }
     />
   );

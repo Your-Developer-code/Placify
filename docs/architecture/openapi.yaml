@@ -1,0 +1,2029 @@
+openapi: 3.1.0
+info:
+  title: Placify Campus Placement Management API
+  version: 3.1.0
+  description: >
+    CURRENT route inventory synchronized directly with src/server/routes/api.ts and src/server/routes/roadmap.ts.
+    Routes absent from the prior legacy 3.0.0 specification are explicitly flagged
+    with [UNDOCUMENTED IN PRIOR SPEC] and `x-previously-undocumented: true`.
+    See docs/security/PERMISSIONS.md and docs/work/GAPS.md for CURRENT vs PLANNED permission and workflow differences.
+servers:
+  - url: /api
+tags:
+  - name: System & Realtime
+  - name: Auth & Platform
+  - name: Student Profile & Portfolio
+  - name: Milestone Roadmap
+  - name: Verification & Ledger
+  - name: Companies & Outreach
+  - name: Talent & Invites
+  - name: Drives & Analytics
+  - name: Applications & Interviews
+  - name: Offers & Roster
+  - name: Policy & Governance
+  - name: Notifications & Announcements
+  - name: Privacy & Compliance
+  - name: Dashboards
+  - name: AI Guidance
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: placify_session
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: Signed HMAC session token or Firebase ID token
+  responses:
+    Unauthorized:
+      description: Missing or invalid session credentials
+    Forbidden:
+      description: Insufficient RBAC permission or resource/department/company scope violation
+    BadRequest:
+      description: Zod validation failure or invalid route parameter
+
+paths:
+  /health:
+    get:
+      tags: [System & Realtime]
+      summary: API and database connectivity health check
+      responses:
+        '200':
+          description: Service health status (`ok` or `degraded`)
+
+  /events/drives:
+    get:
+      tags: [System & Realtime]
+      summary: Server-Sent Events (SSE) drive broadcast stream
+      description: >
+        CURRENT: Requires `drive:read` and pushes global `drive:created` / `drive:updated` events
+        without per-user filtering or `Last-Event-ID` replay (`src/server/realtime/drive-events.ts`).
+        PLANNED: Replace/supplement with `/api/events/stream` (`docs/architecture/REALTIME.md`).
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('drive:read')
+      responses:
+        '200':
+          description: text/event-stream
+
+  /platform/public:
+    get:
+      tags: [Auth & Platform]
+      summary: "Fetch public platform toggles and banner"
+      description: >
+        Returns public feature flags (`enableGuidanceBot`, `enableStudentSelfSignup`,
+        `enableRecruiterInvites`, `maintenanceBanner`) and ensures the database is initialized
+        via `ensureSeededDatabase()` (`src/server/routes/api.ts`).
+      x-current-middleware: public
+      responses:
+        '200':
+          description: Public platform configuration
+
+  /auth/login:
+    post:
+      tags: [Auth & Platform]
+      summary: Authenticate via email/USN + password or Firebase ID token
+      x-current-middleware: public
+      responses:
+        '200':
+          description: Authenticated session user + HttpOnly cookie
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Account pending approval, suspended, or rejected
+
+  /auth/register:
+    post:
+      tags: [Auth & Platform]
+      summary: Register a Placify user account (student active; staff/recruiter pending_approval)
+      x-current-middleware: public
+      responses:
+        '201':
+          description: Account created or queued for dean approval
+        '403':
+          description: Student self-signup disabled by platform settings
+
+  /auth/logout:
+    post:
+      tags: [Auth & Platform]
+      summary: Clear active session cookie
+      responses:
+        '200':
+          description: Logged out
+
+  /auth/me:
+    get:
+      tags: [Auth & Platform]
+      summary: Return active authenticated user summary
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth
+      responses:
+        '200':
+          description: Authenticated user summary
+
+  /auth/refresh-token:
+    post:
+      tags: [Auth & Platform]
+      summary: Re-issue HttpOnly session cookie
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth
+      responses:
+        '200':
+          description: Session token refreshed
+
+  /auth/change-password:
+    post:
+      tags: [Auth & Platform]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Change authenticated user's password"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:381-396`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requireAuth
+      responses:
+        '200':
+          description: Password updated
+
+  /students/me/profile:
+    get:
+      tags: [Student Profile & Portfolio]
+      summary: Fetch authenticated student's academic profile
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('student:read_own')
+      responses:
+        '200':
+          description: Student profile
+    patch:
+      tags: [Student Profile & Portfolio]
+      summary: Update authenticated student's academic profile (resets verification to pending if academic fields change)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('student:update_own')
+      responses:
+        '200':
+          description: Updated student profile
+
+  /students/me/documents:
+    put:
+      tags: [Student Profile & Portfolio]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Upload/replace student PDF resume or transcript"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] Stores base64 PDF and SHA-256 hash (`src/server/routes/api.ts:430-445`)."
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('student:update_own')
+      responses:
+        '200':
+          description: Document metadata
+
+  /students/me/documents/{docType}:
+    delete:
+      tags: [Student Profile & Portfolio]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Delete student resume or transcript"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:447-464`)"
+      parameters:
+        - name: docType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [resume, transcript]
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('student:update_own')
+      responses:
+        '200':
+          description: Document removed
+
+  /students/{studentId}/documents/{docType}:
+    get:
+      tags: [Student Profile & Portfolio]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Stream student PDF document"
+      description: >
+        (`src/server/routes/api.ts:475-500`).
+        Allows own student, verification staff/admin, or recruiter only when student `employerSharingOptIn === true` OR applied to the recruiter's company.
+      parameters:
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: docType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [resume, transcript]
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requireAnyPermission('student:read_own', 'portfolio:verify', 'talent:read')
+      responses:
+        '200':
+          description: application/pdf binary stream
+
+  /students/me/portfolio:
+    get:
+      tags: [Student Profile & Portfolio]
+      summary: Fetch student profile, projects, and achievements
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '200':
+          description: Student portfolio dossier
+
+  /students/me/projects:
+    post:
+      tags: [Student Profile & Portfolio]
+      summary: Submit engineering project for verification
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '201':
+          description: Project created
+
+  /students/me/projects/{id}:
+    patch:
+      tags: [Student Profile & Portfolio]
+      summary: Update portfolio project (resets verification status to pending)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '200':
+          description: Project updated
+    delete:
+      tags: [Student Profile & Portfolio]
+      summary: Delete portfolio project
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '200':
+          description: Project deleted
+
+  /students/me/achievements:
+    post:
+      tags: [Student Profile & Portfolio]
+      summary: Submit achievement or KLE Tech-affiliated certification
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '201':
+          description: Achievement created
+
+  /students/me/achievements/{id}:
+    patch:
+      tags: [Student Profile & Portfolio]
+      summary: Update achievement (resets verification status to pending)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '200':
+          description: Achievement updated
+    delete:
+      tags: [Student Profile & Portfolio]
+      summary: Delete achievement
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:manage_own')
+      responses:
+        '200':
+          description: Achievement deleted
+
+  /students/me/discrepancies:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List authenticated student's ledger discrepancies"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:608-619`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('student:read_own')
+      responses:
+        '200':
+          description: Student discrepancies list
+
+  /students/me/discrepancies/{id}/respond:
+    post:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Submit explanation/proof for a ledger discrepancy"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:621-643`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('student:update_own')
+      responses:
+        '200':
+          description: Discrepancy updated to student_submitted_fix
+
+  /students/me/applications:
+    get:
+      tags: [Applications & Interviews]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List authenticated student's applications"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:645-660`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('application:read_own')
+      responses:
+        '200':
+          description: Paginated student applications
+
+  /students/me/applications/{id}:
+    get:
+      tags: [Applications & Interviews]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Fetch student's single application detail"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:662-674`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('application:read_own')
+      responses:
+        '200':
+          description: Application detail
+
+  /students/import-csv:
+    post:
+      tags: [Verification & Ledger]
+      summary: Bulk import verified student accounts from CSV (Staff/Admin)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('csv:import')
+      responses:
+        '201':
+          description: CSV import summary
+
+  /verifications:
+    get:
+      tags: [Verification & Ledger]
+      summary: List pending/reviewed academic, project, document, and achievement verifications
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Verification queue items
+
+  /verifications/bulk:
+    post:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Bulk verify or flag portfolio/academic items"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:708-726`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:bulk_verify')
+      responses:
+        '200':
+          description: Bulk verification result
+
+  /verifications/ledger-sync:
+    post:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Trigger ERP/registrar CSV academic ledger reconciliation"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:728-745`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('verification:ledger_sync')
+      responses:
+        '201':
+          description: Verification sync run summary
+
+  /verifications/sync-runs:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List historical academic ledger sync runs"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:747-758`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Sync run history
+
+  /verifications/discrepancies:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List academic ledger discrepancies"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:760-782`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Discrepancies list
+
+  /verifications/discrepancies/bulk:
+    post:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Bulk resolve/override/dismiss ledger discrepancies"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:784-804`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:bulk_verify')
+      responses:
+        '200':
+          description: Bulk discrepancy resolution result
+
+  /verifications/discrepancies/{id}:
+    patch:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Resolve, override, or dismiss a single discrepancy"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:806-828`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Discrepancy updated
+
+  /verifications/discrepancies/mass-preview:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Preview impacted students and mismatch digest for mass discrepancy notice"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:830-844`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Mass notification preview
+
+  /verifications/discrepancies/mass-notify:
+    post:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Send mass mismatch notifications/digest to affected students"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:846-866`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Mass notification dispatch count
+
+  /verifications/achievements/{id}/proof:
+    get:
+      tags: [Verification & Ledger]
+      summary: "Retrieve uploaded proof attachment for student achievement"
+      description: "Verifies ownership (`portfolio:manage_own`) or verifier permission (`portfolio:verify`) (`src/server/routes/api.ts:877-892`)."
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requireAnyPermission('portfolio:manage_own', 'portfolio:verify')
+      responses:
+        '200':
+          description: Proof document stream
+
+  /verifications/documents/{id}/ocr-assist:
+    post:
+      tags: [Verification & Ledger]
+      summary: "Run PII-redacted Gemini OCR extraction on a student transcript/resume"
+      description: >
+        (`src/server/routes/api.ts:894-906`). Requires student's DPDP `aiProcessingOptIn === true`
+        (`403` when opted out).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Extracted academic fields summary
+        '403':
+          description: Student opted out of AI document processing
+
+  /verifications/{itemType}/{id}:
+    patch:
+      tags: [Verification & Ledger]
+      summary: Verify or flag a project, achievement, academic profile, or document
+      parameters:
+        - name: itemType
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [project, achievement, academic, document]
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Verification status updated
+
+  /companies:
+    get:
+      tags: [Companies & Outreach]
+      summary: List partner companies
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('company:read')
+      responses:
+        '200':
+          description: Companies list
+    post:
+      tags: [Companies & Outreach]
+      summary: Register partner company (CURRENT allows recruiter; PLANNED officer only)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('company:manage')
+      responses:
+        '201':
+          description: Company created
+
+  /companies/{id}:
+    patch:
+      tags: [Companies & Outreach]
+      summary: Update partner company details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('company:manage')
+      responses:
+        '200':
+          description: Company updated
+
+  /outreach:
+    get:
+      tags: [Companies & Outreach]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List Placement Officer company outreach pipeline"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:987-1000`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('outreach:read')
+      responses:
+        '200':
+          description: Outreach pipeline entries
+    post:
+      tags: [Companies & Outreach]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Create new company outreach lead"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1002-1019`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('outreach:manage')
+      responses:
+        '201':
+          description: Outreach created
+
+  /outreach/{id}:
+    patch:
+      tags: [Companies & Outreach]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Update company outreach stage or notes"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1021-1043`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('outreach:manage')
+      responses:
+        '200':
+          description: Outreach updated
+
+  /outreach/{id}/convert-to-drive:
+    post:
+      tags: [Companies & Outreach]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Convert JD-received outreach lead into an active placement drive"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1045-1068`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('outreach:manage')
+      responses:
+        '201':
+          description: Drive provisioned from outreach
+
+  /talent:
+    get:
+      tags: [Talent & Invites]
+      summary: Browse opted-in student dossiers (`employerSharingOptIn === true`; fresh accounts default false) with officer-verified `verifiedPrepSkills`
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('talent:read')
+      responses:
+        '200':
+          description: Talent dossiers
+
+  /talent/shortlists:
+    get:
+      tags: [Talent & Invites]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List recruiter's shortlisted candidate IDs"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1104-1115`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('talent:read')
+      responses:
+        '200':
+          description: Shortlisted candidates
+
+  /talent/shortlists/toggle:
+    post:
+      tags: [Talent & Invites]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Toggle student on recruiter shortlist"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1117-1133`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('talent:read')
+      responses:
+        '200':
+          description: Shortlist toggled
+
+  /invites:
+    get:
+      tags: [Talent & Invites]
+      summary: "List candidate invites for student or recruiter"
+      description: "Uses `requireAnyPermission('talent:read', 'drive:read')` (`src/server/routes/api.ts:1144-1155`)."
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requireAnyPermission('talent:read', 'drive:read')
+      responses:
+        '200':
+          description: Candidate invites list
+    post:
+      tags: [Talent & Invites]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Send recruiter application invite to candidate"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1148-1163`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('talent:read')
+      responses:
+        '201':
+          description: Invite sent
+
+  /invites/{id}:
+    patch:
+      tags: [Talent & Invites]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Student accept or decline candidate invite"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1165-1182`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('application:create')
+      responses:
+        '200':
+          description: Invite response recorded
+
+  /drives:
+    get:
+      tags: [Drives & Analytics]
+      summary: List campus placement drives with deterministic eligibility evaluation
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('drive:read')
+      responses:
+        '200':
+          description: Drives list
+    post:
+      tags: [Drives & Analytics]
+      summary: Publish a new campus placement drive
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('drive:write')
+      responses:
+        '201':
+          description: Drive created
+
+  /drives/{id}:
+    patch:
+      tags: [Drives & Analytics]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Update existing placement drive details or status"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1312-1329`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('drive:write')
+      responses:
+        '200':
+          description: Drive updated
+
+  /drives/{id}/dossier:
+    get:
+      tags: [Drives & Analytics]
+      summary: Retrieve rich company profile, CTC breakdown, rounds, eligibility rules, and prep insights
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('drive:read')
+      responses:
+        '200':
+          description: Drive dossier
+
+  /drives/{id}/hr-roster:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Inspect verified eligible vs excluded applicants for drive HR release"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1212-1224`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('roster:signoff')
+      responses:
+        '200':
+          description: HR roster preview
+
+  /drives/{id}/hr-roster/signoff:
+    post:
+      tags: [Verification & Ledger]
+      summary: "Sign off and compute SHA-256 checksum for verified drive HR roster (Campus Placement Officer only)"
+      description: >
+        (`src/server/routes/api.ts:1235-1257`).
+        Blocks Department Coordinators (`staff` with `assignedDepartment`) with `403`. Only Campus Placement Officers / Admin may sign off.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('roster:signoff')
+      responses:
+        '201':
+          description: HR roster signoff created
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /drives/{id}/hr-roster/export.csv:
+    get:
+      tags: [Verification & Ledger]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Export verified HR roster CSV for a drive"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1250-1265`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('csv:export')
+      responses:
+        '200':
+          description: text/csv HR roster export
+
+  /drives/{id}/bookmark:
+    post:
+      tags: [Drives & Analytics]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Bookmark a drive for quick tracking"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1267-1279`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('drive:read')
+      responses:
+        '201':
+          description: Bookmark created
+    delete:
+      tags: [Drives & Analytics]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Remove drive bookmark"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1281-1293`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('drive:read')
+      responses:
+        '200':
+          description: Bookmark removed
+
+  /analytics/past:
+    get:
+      tags: [Drives & Analytics]
+      summary: Historical hiring trends, CTC benchmarks, and alumni interview experiences
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('analytics:read')
+      responses:
+        '200':
+          description: Historical placement analytics
+
+  /interview-experiences:
+    post:
+      tags: [Drives & Analytics]
+      summary: Publish alumni interview experience report
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('analytics:read')
+      responses:
+        '201':
+          description: Interview experience published
+
+  /applications:
+    get:
+      tags: [Applications & Interviews]
+      summary: List applications scoped to caller (blocks Department Coordinators; recruiters see company apps)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAnyPermission('application:read_own', 'application:read_all')
+      responses:
+        '200':
+          description: Paginated applications
+    post:
+      tags: [Applications & Interviews]
+      summary: Submit drive application (blocks `academicVerificationStatus === 'needs_revision'` and persists immutable `eligibilitySnapshot`)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('application:create')
+      responses:
+        '201':
+          description: Application submitted
+
+  /applications/export.csv:
+    get:
+      tags: [Applications & Interviews]
+      summary: Export applications CSV
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('csv:export')
+      responses:
+        '200':
+          description: text/csv attachment
+
+  /applications/bulk-status:
+    post:
+      tags: [Applications & Interviews]
+      summary: "Bulk update application statuses (enforces `ALLOWED_APPLICATION_TRANSITIONS`)"
+      description: >
+        (`src/server/routes/api.ts:1402-1422`). Enforces server-side state transition matrix across selected applications.
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('application:bulk_manage')
+      responses:
+        '200':
+          description: Bulk stage update count
+
+  /applications/{id}:
+    get:
+      tags: [Applications & Interviews]
+      summary: Get single application detail (blocks Department Coordinators)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAnyPermission('application:read_own', 'application:read_all')
+      responses:
+        '200':
+          description: Application detail
+    patch:
+      tags: [Applications & Interviews]
+      summary: Update application status (enforces `ALLOWED_APPLICATION_TRANSITIONS`)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('application:update_status')
+      responses:
+        '200':
+          description: Application updated
+    delete:
+      tags: [Applications & Interviews]
+      summary: Withdraw student application (writes `APPLICATION_WITHDRAWN` audit log)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('application:withdraw')
+      responses:
+        '200':
+          description: Application withdrawn
+
+  /interviews:
+    get:
+      tags: [Applications & Interviews]
+      summary: List interview rounds (`scorecard` forced `null` for students; exposes `releasedFeedback` & `appeal`)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('interview:read_own')
+      responses:
+        '200':
+          description: Interview rounds
+    post:
+      tags: [Applications & Interviews]
+      summary: Schedule single interview round
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('interview:manage')
+      responses:
+        '201':
+          description: Interview scheduled
+
+  /interviews/bulk-schedule:
+    post:
+      tags: [Applications & Interviews]
+      summary: "Bulk schedule interview slots for multiple applicants"
+      description: "(`src/server/routes/api.ts:1528-1545`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('application:bulk_manage')
+      responses:
+        '201':
+          description: Bulk interviews scheduled
+
+  /interviews/{id}:
+    patch:
+      tags: [Applications & Interviews]
+      summary: Update interview slot or student confirm/reschedule request (enforces terminal lock, max 1 student reschedule, and cutoff hours)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('interview:read_own')
+      responses:
+        '200':
+          description: Interview updated
+
+  /interviews/{id}/scorecard:
+    post:
+      tags: [Applications & Interviews]
+      summary: "Submit or update structured confidential round scorecard"
+      description: "(`src/server/routes/api.ts:1586-1608`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('interview:manage')
+      responses:
+        '201':
+          description: Scorecard saved
+
+  /interviews/{id}/release-feedback:
+    patch:
+      tags: [Applications & Interviews]
+      summary: Release curated skill feedback tags and student-visible summary (Campus Officer or owning Recruiter; blocks Coordinators)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('interview:manage')
+      responses:
+        '200':
+          description: Feedback released and persisted on round
+
+  /interviews/{id}/appeal:
+    post:
+      tags: [Applications & Interviews]
+      summary: Submit student fairness/scoring appeal for a completed/evaluated round
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('interview:read_own')
+      responses:
+        '201':
+          description: Feedback appeal recorded
+
+  /interviews/appeals/{id}:
+    patch:
+      tags: [Applications & Interviews]
+      summary: Resolve or dismiss a student feedback appeal (Campus Placement Officer only; blocks Coordinators)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('portfolio:verify')
+      responses:
+        '200':
+          description: Appeal resolved
+
+  /offers:
+    get:
+      tags: [Offers & Roster]
+      summary: List offers scoped to caller
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAnyPermission('offer:read_own', 'offer:read_all')
+      responses:
+        '200':
+          description: Offers list
+    post:
+      tags: [Offers & Roster]
+      summary: Issue formal placement offer (requires active application, blocks Coordinators, sets `expiresAt` from `offerValidityDays`)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('offer:issue')
+      responses:
+        '201':
+          description: Offer issued
+
+  /offers/bulk-issue:
+    post:
+      tags: [Offers & Roster]
+      summary: "Bulk issue offers for selected applications (blocks Coordinators, sets `expiresAt`)"
+      description: "(`src/server/routes/api.ts:1697-1714`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('offer:bulk_issue')
+      responses:
+        '201':
+          description: Bulk offers issued
+
+  /offers/{id}:
+    get:
+      tags: [Offers & Roster]
+      summary: Get single offer detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAnyPermission('offer:read_own', 'offer:read_all')
+      responses:
+        '200':
+          description: Offer detail
+    patch:
+      tags: [Offers & Roster]
+      summary: Student accept or decline offer (`403` non-student; rejects non-pending or expired offers; sets `applications.status = withdrawn` on decline)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('offer:respond')
+      responses:
+        '200':
+          description: Offer status updated
+
+  /offers/{id}/extend:
+    patch:
+      tags: [Offers & Roster]
+      summary: Extend offer acceptance deadline (`expiresAt`) by 1-30 days with reason and audit log (blocks Coordinators)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('offer:issue')
+      responses:
+        '200':
+          description: Offer validity deadline extended
+
+  /roster/placements:
+    get:
+      tags: [Offers & Roster]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Fetch consolidated placement roster summary"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1698-1719`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('roster:read')
+      responses:
+        '200':
+          description: Placement roster records
+
+  /roster/placements/export:
+    get:
+      tags: [Offers & Roster]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Export placement roster CSV"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1721-1744`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('roster:read')
+      responses:
+        '200':
+          description: text/csv placement roster export
+
+  /policy:
+    get:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Read active campus placement policy configuration"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1747-1758`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('policy:read')
+      responses:
+        '200':
+          description: Placement policy configuration
+    patch:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Update campus tier thresholds and caps (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1773-1790`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('policy:manage')
+      responses:
+        '200':
+          description: Policy updated
+
+  /policy/admin:
+    get:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Admin policy cohort impact overview and waivers"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1760-1771`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('policy:manage')
+      responses:
+        '200':
+          description: Policy impact overview
+
+  /policy/waivers:
+    post:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Grant student policy cap/upgrade waiver (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1792-1809`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('policy:manage')
+      responses:
+        '201':
+          description: Waiver created
+
+  /policy/waivers/{id}:
+    delete:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Revoke active student policy waiver (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1811-1824`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('policy:manage')
+      responses:
+        '200':
+          description: Waiver revoked
+
+  /audit-logs:
+    get:
+      tags: [Policy & Governance]
+      summary: Query governance audit logs (Admin only; staff-scoping dead code removed in PH2-002; scoped officer drive/verification view deferred to PH5-002)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('audit:read')
+      responses:
+        '200':
+          description: Paginated audit log entries
+
+  /admin/users:
+    get:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List users and pending coordinator/recruiter approvals (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1918-1932`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('user:manage')
+      responses:
+        '200':
+          description: User governance list
+
+  /admin/users/{id}:
+    patch:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Approve, suspend, reject, or update user role/department (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:1934-1953`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('user:manage')
+      responses:
+        '200':
+          description: User account updated
+
+  /platform/studio:
+    get:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Fetch platform settings and submitted UX feedback (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2234-2245`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('platform:manage')
+      responses:
+        '200':
+          description: Platform studio configuration
+
+  /platform/settings:
+    patch:
+      tags: [Policy & Governance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Update platform feature toggles and banner (Admin)"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2247-2264`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('platform:manage')
+      responses:
+        '200':
+          description: Updated platform settings
+
+  /platform/feedback:
+    post:
+      tags: [Policy & Governance]
+      summary: "Submit in-app UX feedback or bug report"
+      description: "(`src/server/routes/api.ts:2356-2373`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('feedback:submit')
+      responses:
+        '201':
+          description: Feedback recorded
+
+  /platform/feedback/{id}:
+    patch:
+      tags: [Policy & Governance]
+      summary: "Triage UX feedback status and admin notes (Admin)"
+      description: "(`src/server/routes/api.ts:2375-2393`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('platform:manage')
+      responses:
+        '200':
+          description: Feedback status updated
+
+  /notifications:
+    get:
+      tags: [Notifications & Announcements]
+      summary: List notifications for authenticated user
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('notification:read')
+      responses:
+        '200':
+          description: Notifications list
+
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications & Announcements]
+      summary: Mark single notification read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('notification:read')
+      responses:
+        '200':
+          description: Marked read
+
+  /notifications/mark-all-read:
+    post:
+      tags: [Notifications & Announcements]
+      summary: Mark all notifications read for caller
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('notification:read')
+      responses:
+        '200':
+          description: Bulk read count
+
+  /announcements:
+    get:
+      tags: [Notifications & Announcements]
+      summary: "List targeted campus announcements"
+      description: "(`src/server/routes/api.ts:1978-1989`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('announcement:read')
+      responses:
+        '200':
+          description: Announcements list
+    post:
+      tags: [Notifications & Announcements]
+      summary: "Publish targeted campus announcement"
+      description: "(`src/server/routes/api.ts:1991-2008`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('announcement:create')
+      responses:
+        '201':
+          description: Announcement created
+
+  /privacy/consent:
+    get:
+      tags: [Privacy & Compliance]
+      summary: Get user privacy consent preferences
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('privacy:manage_own')
+      responses:
+        '200':
+          description: Consent settings
+    post:
+      tags: [Privacy & Compliance]
+      summary: Update user privacy consent preferences
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('privacy:manage_own')
+      responses:
+        '200':
+          description: Consent settings updated
+
+  /privacy/my-data:
+    get:
+      tags: [Privacy & Compliance]
+      summary: Export authenticated user's data archive as JSON
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('privacy:manage_own')
+      responses:
+        '200':
+          description: JSON data snapshot
+
+  /privacy/deletion-request:
+    post:
+      tags: [Privacy & Compliance]
+      summary: Submit institutional data deletion request
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('privacy:manage_own')
+      responses:
+        '201':
+          description: Deletion request created
+
+  /privacy/deletion-requests:
+    get:
+      tags: [Privacy & Compliance]
+      summary: List deletion requests (own or all for Admin)
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAnyPermission('privacy:manage_own', 'privacy:review_deletions')
+      responses:
+        '200':
+          description: Deletion requests
+
+  /privacy/deletion-requests/{id}:
+    patch:
+      tags: [Privacy & Compliance]
+      summary: Approve/complete DPDP deletion request (anonymizes user, suspends login, hard-deletes portfolio/roadmaps/appeals/guidance/notifications, scrubs audit logs)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('privacy:review_deletions')
+      responses:
+        '200':
+          description: Deletion request updated
+
+  /dashboard/student:
+    get:
+      tags: [Dashboards]
+      summary: Student overview dashboard metrics
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('dashboard:student')
+      responses:
+        '200':
+          description: Student dashboard payload
+
+  /dashboard/staff:
+    get:
+      tags: [Dashboards]
+      summary: Staff operations dashboard summary
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('dashboard:staff')
+      responses:
+        '200':
+          description: Staff dashboard payload
+
+  /dashboard/admin/summary:
+    get:
+      tags: [Dashboards]
+      summary: Executive university placement dashboard summary
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('dashboard:admin')
+      responses:
+        '200':
+          description: Admin summary payload
+
+  /dashboard/recruiter:
+    get:
+      tags: [Dashboards]
+      summary: Recruiter dashboard summary
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('dashboard:recruiter')
+      responses:
+        '200':
+          description: Recruiter summary payload
+
+  /guidance/context:
+    get:
+      tags: [AI Guidance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Fetch placement guidance drives and student skill context"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2105-2118`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: Guidance context payload
+
+  /guidance/sessions:
+    get:
+      tags: [AI Guidance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] List user's saved AI guidance sessions"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2120-2131`)"
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: Guidance sessions list
+
+  /guidance/sessions/{id}:
+    get:
+      tags: [AI Guidance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Retrieve guidance chat session with messages"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2133-2145`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: Guidance session detail
+    delete:
+      tags: [AI Guidance]
+      summary: "[UNDOCUMENTED IN PRIOR SPEC] Delete saved AI guidance session"
+      description: "[UNDOCUMENTED IN PRIOR SPEC] (`src/server/routes/api.ts:2147-2159`)"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: Session deleted
+
+  /guidance/chat:
+    post:
+      tags: [AI Guidance]
+      summary: "Send prompt to server-side Gemini Placement Guidance Bot"
+      description: >
+        (`src/server/routes/api.ts:2251-2266`). Strips student `fullName` and `rollNumber` from system prompt and enforces DPDP `aiProcessingOptIn === true` (`403` when opted out).
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: Assistant response and updated session
+        '403':
+          description: User opted out of AI guidance processing
+
+  /guidance/chat/stream:
+    post:
+      tags: [AI Guidance]
+      summary: "Streaming SSE Gemini Placement Guidance response"
+      description: "(`src/server/routes/api.ts:2268-2321`). Strips PII and enforces DPDP `aiProcessingOptIn` (`403` when opted out)."
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-previously-undocumented: true
+      x-current-middleware: requirePermission('guidance:use')
+      responses:
+        '200':
+          description: text/event-stream token chunks
+        '403':
+          description: User opted out of AI guidance processing
+
+  /roadmap:
+    get:
+      tags: [Milestone Roadmap]
+      summary: Fetch student's active milestone roadmap, current version, milestones, and history
+      description: >
+        Student-only endpoint returning own roadmap state (`null` when not yet generated).
+        Implemented in `src/server/routes/roadmap.ts`.
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (student role required)
+      responses:
+        '200':
+          description: Student roadmap payload (`roadmap`, `currentVersion`, `milestones`, `versions`)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /roadmap/generate:
+    post:
+      tags: [Milestone Roadmap]
+      summary: Generate v1 roadmap or compute a non-destructive replan diff proposal
+      description: >
+        Creates version 1 (`201`) when no roadmap exists, or computes a diff proposal + signed
+        `proposalToken` (`200`) without modifying the active roadmap until accepted. Ingests released
+        interview `feedback_tag` items and gates optional zero-PII Gemini refinement on `aiProcessingOptIn`
+        (falling back cleanly to deterministic `'rules'` when opted out).
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (student role required)
+      responses:
+        '200':
+          description: Proposed roadmap diff (`mode: diff`)
+        '201':
+          description: Initial roadmap created (`mode: created`)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /roadmap/{id}/accept:
+    post:
+      tags: [Milestone Roadmap]
+      summary: Accept a proposed roadmap diff and persist the new roadmap version
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (owning student required)
+      responses:
+        '200':
+          description: Proposed roadmap version accepted and persisted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Proposal token already used or stale version mismatch
+
+  /roadmap/milestones/{id}:
+    patch:
+      tags: [Milestone Roadmap]
+      summary: Update milestone status, due date, or task checklist completion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (owning student required)
+      responses:
+        '200':
+          description: Updated milestone record
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /roadmap/milestones/{id}/evidence:
+    post:
+      tags: [Milestone Roadmap]
+      summary: Submit proof link, certificate, or note for a milestone
+      description: >
+        Rejects unsafe URL schemes (`400`), classifies allowlisted links/certificates/notes as
+        `self_claimed`, and classifies links outside `ALLOWED_RESOURCE_DOMAINS` as `unverified`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (owning student required)
+      responses:
+        '201':
+          description: Milestone evidence persisted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /roadmap/milestones/{id}/videos:
+    post:
+      tags: [Milestone Roadmap]
+      summary: Refresh and persist top-reviewed YouTube courses and channels for a milestone
+      description: >
+        Requires DPDP `aiProcessingOptIn === true` (`403` when opted out). Runs zero-PII Gemini Search
+        grounding (`tools: [{ googleSearch: {} }]`) when `GEMINI_API_KEY` is configured and falls back cleanly
+        to curated high-review educational YouTube playlists/channels.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requireAuth (owning student required)
+      responses:
+        '200':
+          description: Updated YouTube video resource list and grounding status
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /roadmap/verifications:
+    get:
+      tags: [Milestone Roadmap]
+      summary: List student milestone proof submissions for officer/coordinator verification
+      description: >
+        Scoped automatically to coordinator department when caller is a Department Coordinator (`staff`
+        with `assignedDepartment`).
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('roadmap:verify')
+      responses:
+        '200':
+          description: Milestone proof verification queue items
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /roadmap/evidence/{id}/verify:
+    patch:
+      tags: [Milestone Roadmap]
+      summary: Verify or flag a student's submitted milestone proof
+      description: >
+        Marks evidence `verified` or `unverified` (department-scoped for coordinators), optionally promotes
+        `promoteSkill` into `students.skills`, and records `MILESTONE_EVIDENCE_VERIFIED` audit log.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('roadmap:verify')
+      responses:
+        '200':
+          description: Updated milestone evidence trust state
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /roadmap/cohort-readiness:
+    get:
+      tags: [Milestone Roadmap]
+      summary: Fetch anonymized department-level roadmap readiness aggregates
+      description: >
+        Returns aggregate roadmap participation, average completion %, pending evidence count, and top
+        recurring gap categories without exposing student identities, USNs, or peer rankings.
+      security:
+        - sessionCookie: []
+        - bearerToken: []
+      x-current-middleware: requirePermission('roadmap:verify')
+      responses:
+        '200':
+          description: Anonymized department cohort readiness metrics
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'

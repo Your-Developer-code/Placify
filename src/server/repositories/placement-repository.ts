@@ -1,7 +1,8 @@
-import { and, desc, eq, gte, ilike, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   departmentMatches,
   type AdminDashboardSummary,
+  type ApplicationEligibilitySnapshot,
   type ApplicationListQuery,
   type ApplicationRecord,
   type ApplicationStatus,
@@ -29,6 +30,7 @@ import {
   type PlacementRosterResponse,
   type PrivacyConsent,
   type RecruiterDashboardSummary,
+  type RecruiterVerifiedSkillGrowthItem,
   type SkillGapAnalysis,
   type StaffDashboardSummary,
   type StudentAcademicClaimRecord,
@@ -55,18 +57,28 @@ import { db } from '../../db/index.ts';
 import { getGroundTruthSeedDataset } from '../../db/placify-ground-truth.ts';
 import {
   applications,
+  auditLogs,
+  candidateInvites,
+  candidateShortlists,
   collegeLedgerRecords,
   companies,
   deletionRequests,
   driveBookmarks,
   drives,
+  feedbackAppeals,
+  guidanceSessions,
   historicalHires,
   interviewExperiences,
   interviews,
+  milestoneEvidence,
+  milestones,
+  milestoneSources,
   notifications,
   offers,
   privacyConsents,
   recruiterProfiles,
+  roadmaps,
+  roadmapVersions,
   studentAchievements,
   studentDocuments,
   studentProjects,
@@ -92,6 +104,7 @@ import {
   listRecruiterShortlists,
   listVisibleAnnouncements,
 } from './enhancements-repository.ts';
+import { getPlatformSettingsRecord } from './platform-repository.ts';
 
 import {
   computeProfileCompletion,
@@ -520,11 +533,27 @@ export async function findUserAuthRecordByEmail(
 ): Promise<{ user: UserSummary; passwordHash: string | null } | null> {
   try {
     const normalized = normalizeLoginIdentifier(email);
-    const rows = await db
+    let rows = await db
       .select()
       .from(users)
       .where(and(eq(users.email, normalized), isNull(users.deletedAt)))
       .limit(1);
+
+    if (rows.length === 0) {
+      const parsedUsn = parseStudentUsn(email);
+      if (parsedUsn) {
+        const studentMatch = await db
+          .select({ user: users })
+          .from(students)
+          .innerJoin(users, eq(students.userId, users.id))
+          .where(and(eq(students.rollNumber, parsedUsn.usn), isNull(users.deletedAt)))
+          .limit(1);
+        if (studentMatch[0]) {
+          rows = [studentMatch[0].user];
+        }
+      }
+    }
+
     const first = rows[0];
     if (!first) {
       return null;
@@ -639,10 +668,11 @@ export async function createRegisteredUser(params: {
 
     await db.insert(privacyConsents).values({
       userId: userRow.id,
-      analyticsOptIn: true,
-      employerSharingOptIn: params.role === 'student',
-      communicationsOptIn: true,
-      policyVersion: '2026.1',
+      analyticsOptIn: false,
+      employerSharingOptIn: false,
+      communicationsOptIn: false,
+      aiProcessingOptIn: false,
+      policyVersion: '2027.1',
     });
 
     return toUserSummary(userRow, resolvedCompanyName);
@@ -1326,6 +1356,50 @@ export async function listVerificationQueue(
   }
 }
 
+export async function getVerificationItemMeta(
+  itemType: 'project' | 'achievement' | 'document' | 'academic',
+  itemId: number,
+): Promise<{ studentId: number; studentDepartment: string } | null> {
+  try {
+    if (itemType === 'project') {
+      const rows = await db
+        .select({ studentId: students.id, studentDepartment: students.department })
+        .from(studentProjects)
+        .innerJoin(students, eq(studentProjects.studentId, students.id))
+        .where(eq(studentProjects.id, itemId))
+        .limit(1);
+      return rows[0] ?? null;
+    }
+    if (itemType === 'achievement') {
+      const rows = await db
+        .select({ studentId: students.id, studentDepartment: students.department })
+        .from(studentAchievements)
+        .innerJoin(students, eq(studentAchievements.studentId, students.id))
+        .where(eq(studentAchievements.id, itemId))
+        .limit(1);
+      return rows[0] ?? null;
+    }
+    if (itemType === 'document') {
+      const rows = await db
+        .select({ studentId: students.id, studentDepartment: students.department })
+        .from(studentDocuments)
+        .innerJoin(students, eq(studentDocuments.studentId, students.id))
+        .where(eq(studentDocuments.id, itemId))
+        .limit(1);
+      return rows[0] ?? null;
+    }
+    const rows = await db
+      .select({ studentId: students.id, studentDepartment: students.department })
+      .from(students)
+      .where(eq(students.id, itemId))
+      .limit(1);
+    return rows[0] ?? null;
+  } catch (err: unknown) {
+    logger.error({ err, itemType, itemId }, 'Database query failed in getVerificationItemMeta');
+    throw new InternalServerError('Unable to inspect verification item', { cause: err });
+  }
+}
+
 export async function verifyPortfolioItemRecord(params: {
   itemType: 'project' | 'achievement' | 'document' | 'academic';
   itemId: number;
@@ -1496,20 +1570,73 @@ export async function listVerifiedTalentDossiers(options?: {
   eligibilityFilter?: 'all' | 'unplaced' | 'upgrade_eligible';
 }): Promise<VerifiedStudentDossier[]> {
   try {
-    const [policy, studentRows, allProjects, allAchievements, consents] = await Promise.all([
-      getActivePlacementPolicy(),
-      db
-        .select({
-          student: students,
-          user: users,
-        })
-        .from(students)
-        .innerJoin(users, eq(students.userId, users.id))
-        .where(and(isNull(users.deletedAt), gte(students.graduationYear, 2027))),
-      db.select().from(studentProjects).orderBy(desc(studentProjects.updatedAt)),
-      db.select().from(studentAchievements).orderBy(desc(studentAchievements.updatedAt)),
-      db.select().from(privacyConsents),
-    ]);
+    const [policy, studentRows, allProjects, allAchievements, consents, verifiedEvidenceRows] =
+      await Promise.all([
+        getActivePlacementPolicy(),
+        db
+          .select({
+            student: students,
+            user: users,
+          })
+          .from(students)
+          .innerJoin(users, eq(students.userId, users.id))
+          .where(and(isNull(users.deletedAt), gte(students.graduationYear, 2027))),
+        db.select().from(studentProjects).orderBy(desc(studentProjects.updatedAt)),
+        db.select().from(studentAchievements).orderBy(desc(studentAchievements.updatedAt)),
+        db.select().from(privacyConsents),
+        db
+          .select({
+            evidence: milestoneEvidence,
+            milestoneTitle: milestones.title,
+            milestoneId: milestones.id,
+            studentId: roadmaps.studentId,
+          })
+          .from(milestoneEvidence)
+          .innerJoin(milestones, eq(milestoneEvidence.milestoneId, milestones.id))
+          .innerJoin(roadmapVersions, eq(milestones.roadmapVersionId, roadmapVersions.id))
+          .innerJoin(roadmaps, eq(roadmapVersions.roadmapId, roadmaps.id))
+          .where(eq(milestoneEvidence.trust, 'verified'))
+          .orderBy(desc(milestoneEvidence.verifiedAt), desc(milestoneEvidence.createdAt)),
+      ]);
+
+    const verifiedMilestoneIds = Array.from(
+      new Set(verifiedEvidenceRows.map((row) => row.milestoneId)),
+    );
+    const verifiedSourceRows =
+      verifiedMilestoneIds.length > 0
+        ? await db
+            .select()
+            .from(milestoneSources)
+            .where(inArray(milestoneSources.milestoneId, verifiedMilestoneIds))
+        : [];
+    const primarySkillByMilestoneId = new Map<number, string>();
+    for (const src of verifiedSourceRows) {
+      if (!primarySkillByMilestoneId.has(src.milestoneId)) {
+        const cleaned = src.label
+          .replace(/^Missing skill:\s*/i, '')
+          .replace(/\s*\(priority\s*#\d+\)$/i, '')
+          .trim();
+        if (cleaned) {
+          primarySkillByMilestoneId.set(src.milestoneId, cleaned);
+        }
+      }
+    }
+
+    const verifiedPrepSkillsByStudentId = new Map<number, RecruiterVerifiedSkillGrowthItem[]>();
+    for (const row of verifiedEvidenceRows) {
+      const list = verifiedPrepSkillsByStudentId.get(row.studentId) ?? [];
+      const fallbackSkill = row.milestoneTitle
+        .replace(/^(Master|Build with|Verify|Complete)\s+/i, '')
+        .trim();
+      list.push({
+        milestoneTitle: row.milestoneTitle,
+        skill: primarySkillByMilestoneId.get(row.milestoneId) ?? fallbackSkill,
+        evidenceKind: row.evidence.kind,
+        verifiedAt: (row.evidence.verifiedAt ?? row.evidence.createdAt).toISOString(),
+        verificationNote: row.evidence.verificationNote ?? null,
+      });
+      verifiedPrepSkillsByStudentId.set(row.studentId, list);
+    }
 
     const studentIds = studentRows.map((r) => r.student.id);
     const [policyContextMap, docMetaMap] = await Promise.all([
@@ -1540,7 +1667,7 @@ export async function listVerifiedTalentDossiers(options?: {
     for (const row of studentRows) {
       if (options?.respectEmployerConsent) {
         const consent = consentByUserId.get(row.user.id);
-        if (consent && !consent.employerSharingOptIn) {
+        if (!consent || !consent.employerSharingOptIn) {
           continue;
         }
       }
@@ -1561,6 +1688,7 @@ export async function listVerifiedTalentDossiers(options?: {
       const achievements = achievementsByStudentId.get(row.student.id) ?? [];
       const verifiedProjects = projects.filter((p) => p.verificationStatus === 'verified');
       const verifiedAchievements = achievements.filter((a) => a.verificationStatus === 'verified');
+      const verifiedPrepSkills = verifiedPrepSkillsByStudentId.get(row.student.id) ?? [];
 
       if (options?.verifiedOnly && verifiedProjects.length === 0 && verifiedAchievements.length === 0) {
         continue;
@@ -1595,6 +1723,7 @@ export async function listVerifiedTalentDossiers(options?: {
           ...row.student.skills,
           ...projects.flatMap((p) => [p.title, ...p.techStack]),
           ...achievements.map((a) => a.title),
+          ...verifiedPrepSkills.flatMap((v) => [v.skill, v.milestoneTitle]),
         ]
           .join(' ')
           .toLowerCase();
@@ -1651,6 +1780,7 @@ export async function listVerifiedTalentDossiers(options?: {
           verifiedAchievements.length,
         ),
         placementEligibilityFlag,
+        verifiedPrepSkills,
       });
     }
 
@@ -2562,6 +2692,7 @@ export async function listApplications(
       coverNote: row.app.coverNote,
       resumeSnapshot: row.app.resumeSnapshot,
       staffNotes: row.app.staffNotes,
+      eligibilitySnapshot: row.app.eligibilitySnapshot ?? null,
       appliedAt: row.app.appliedAt.toISOString(),
       updatedAt: row.app.updatedAt.toISOString(),
     }));
@@ -2615,6 +2746,7 @@ export async function getApplicationById(applicationId: number): Promise<Applica
       coverNote: row.app.coverNote,
       resumeSnapshot: row.app.resumeSnapshot,
       staffNotes: row.app.staffNotes,
+      eligibilitySnapshot: row.app.eligibilitySnapshot ?? null,
       appliedAt: row.app.appliedAt.toISOString(),
       updatedAt: row.app.updatedAt.toISOString(),
     };
@@ -2651,6 +2783,7 @@ export async function insertApplication(
   studentId: number,
   input: CreateApplicationInput,
   resumeFallback: string | null,
+  eligibilitySnapshot?: ApplicationEligibilitySnapshot | null,
 ): Promise<ApplicationRecord> {
   try {
     const inserted = await db
@@ -2661,6 +2794,7 @@ export async function insertApplication(
         status: 'submitted',
         coverNote: input.coverNote,
         resumeSnapshot: input.resumeSnapshot ?? resumeFallback,
+        eligibilitySnapshot: eligibilitySnapshot ?? null,
       })
       .returning();
 
@@ -2814,6 +2948,9 @@ export async function listOffers(
         location: row.offer.location,
         status: row.offer.status,
         issuedAt: row.offer.issuedAt.toISOString(),
+        expiresAt: row.offer.expiresAt ? row.offer.expiresAt.toISOString() : null,
+        extensionCount: row.offer.extensionCount ?? 0,
+        lastExtensionReason: row.offer.lastExtensionReason ?? null,
         respondedAt: row.offer.respondedAt ? row.offer.respondedAt.toISOString() : null,
         letterReference:
           row.offer.letterReference ??
@@ -2891,6 +3028,9 @@ export async function getOfferById(offerId: number): Promise<OfferRecord | null>
       location: row.offer.location,
       status: row.offer.status,
       issuedAt: row.offer.issuedAt.toISOString(),
+      expiresAt: row.offer.expiresAt ? row.offer.expiresAt.toISOString() : null,
+      extensionCount: row.offer.extensionCount ?? 0,
+      lastExtensionReason: row.offer.lastExtensionReason ?? null,
       respondedAt: row.offer.respondedAt ? row.offer.respondedAt.toISOString() : null,
       letterReference:
         row.offer.letterReference ??
@@ -2910,19 +3050,25 @@ export async function insertOffer(
   input: CreateOfferInput,
 ): Promise<OfferRecord> {
   try {
-    const driveRows = await db
-      .select({
-        ctcBreakdown: drives.ctcBreakdown,
-        description: drives.description,
-      })
-      .from(drives)
-      .where(eq(drives.id, app.driveId))
-      .limit(1);
+    const [driveRows, platformSettings] = await Promise.all([
+      db
+        .select({
+          ctcBreakdown: drives.ctcBreakdown,
+          description: drives.description,
+        })
+        .from(drives)
+        .where(eq(drives.id, app.driveId))
+        .limit(1),
+      getPlatformSettingsRecord(),
+    ]);
 
     const driveInfo = driveRows[0];
     const isInternshipDrive =
       /type=internship/i.test(`${driveInfo?.description ?? ''}\n${driveInfo?.ctcBreakdown?.notes ?? ''}`) ||
       input.packageAmount <= 0;
+
+    const validityDays = platformSettings.offerValidityDays ?? 7;
+    const expiresAt = new Date(Date.now() + validityDays * 86_400_000);
 
     const inserted = await db
       .insert(offers)
@@ -2936,6 +3082,8 @@ export async function insertOffer(
         joiningDate: new Date(input.joiningDate),
         location: input.location,
         status: 'pending',
+        expiresAt,
+        extensionCount: 0,
         ctcBreakdownSnapshot: driveInfo?.ctcBreakdown ?? null,
       })
       .returning();
@@ -2972,6 +3120,55 @@ export async function insertOffer(
   }
 }
 
+export async function extendOfferValidityRecord(
+  offerId: number,
+  extendDays: number,
+  reason: string,
+): Promise<OfferRecord> {
+  try {
+    const existingRows = await db
+      .select()
+      .from(offers)
+      .where(eq(offers.id, offerId))
+      .limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      throw new NotFoundError('Offer not found');
+    }
+    if (existing.status !== 'pending' && existing.status !== 'expired') {
+      throw new BadRequestError('Only pending or expired offers can have their validity extended');
+    }
+
+    const baseTimeMs = Math.max(
+      Date.now(),
+      existing.expiresAt ? existing.expiresAt.getTime() : Date.now(),
+    );
+    const nextExpiresAt = new Date(baseTimeMs + extendDays * 86_400_000);
+
+    await db
+      .update(offers)
+      .set({
+        status: 'pending',
+        expiresAt: nextExpiresAt,
+        extensionCount: (existing.extensionCount ?? 0) + 1,
+        lastExtensionReason: reason.trim(),
+      })
+      .where(eq(offers.id, offerId));
+
+    const hydrated = await getOfferById(offerId);
+    if (!hydrated) {
+      throw new NotFoundError('Offer not found');
+    }
+    return hydrated;
+  } catch (err: unknown) {
+    if (err instanceof NotFoundError || err instanceof BadRequestError) {
+      throw err;
+    }
+    logger.error({ err, offerId }, 'Database query failed in extendOfferValidityRecord');
+    throw new InternalServerError('Unable to extend offer validity', { cause: err });
+  }
+}
+
 export async function updateOfferStatusRecord(
   offerId: number,
   status: OfferStatus,
@@ -2999,7 +3196,7 @@ export async function updateOfferStatusRecord(
     } else if (status === 'declined') {
       await db
         .update(applications)
-        .set({ status: 'rejected', updatedAt: new Date() })
+        .set({ status: 'withdrawn', updatedAt: new Date() })
         .where(eq(applications.id, updated.applicationId));
     }
 
@@ -3124,6 +3321,7 @@ export async function getPrivacyConsentRecord(userId: number): Promise<PrivacyCo
         analyticsOptIn: row.analyticsOptIn,
         employerSharingOptIn: row.employerSharingOptIn,
         communicationsOptIn: row.communicationsOptIn,
+        aiProcessingOptIn: row.aiProcessingOptIn ?? false,
         policyVersion: row.policyVersion,
         updatedAt: row.updatedAt.toISOString(),
       };
@@ -3133,10 +3331,11 @@ export async function getPrivacyConsentRecord(userId: number): Promise<PrivacyCo
       .insert(privacyConsents)
       .values({
         userId,
-        analyticsOptIn: true,
-        employerSharingOptIn: true,
-        communicationsOptIn: true,
-        policyVersion: '2026.1',
+        analyticsOptIn: false,
+        employerSharingOptIn: false,
+        communicationsOptIn: false,
+        aiProcessingOptIn: false,
+        policyVersion: '2027.1',
       })
       .returning();
 
@@ -3149,6 +3348,7 @@ export async function getPrivacyConsentRecord(userId: number): Promise<PrivacyCo
       analyticsOptIn: created.analyticsOptIn,
       employerSharingOptIn: created.employerSharingOptIn,
       communicationsOptIn: created.communicationsOptIn,
+      aiProcessingOptIn: created.aiProcessingOptIn ?? false,
       policyVersion: created.policyVersion,
       updatedAt: created.updatedAt.toISOString(),
     };
@@ -3166,6 +3366,16 @@ export async function upsertPrivacyConsentRecord(
   input: UpdatePrivacyConsentInput,
 ): Promise<PrivacyConsent> {
   try {
+    let resolvedAiOptIn = input.aiProcessingOptIn;
+    if (resolvedAiOptIn === undefined) {
+      const existing = await db
+        .select({ aiProcessingOptIn: privacyConsents.aiProcessingOptIn })
+        .from(privacyConsents)
+        .where(eq(privacyConsents.userId, userId))
+        .limit(1);
+      resolvedAiOptIn = existing[0]?.aiProcessingOptIn ?? false;
+    }
+
     const rows = await db
       .insert(privacyConsents)
       .values({
@@ -3173,7 +3383,8 @@ export async function upsertPrivacyConsentRecord(
         analyticsOptIn: input.analyticsOptIn,
         employerSharingOptIn: input.employerSharingOptIn,
         communicationsOptIn: input.communicationsOptIn,
-        policyVersion: '2026.1',
+        aiProcessingOptIn: resolvedAiOptIn,
+        policyVersion: '2027.1',
       })
       .onConflictDoUpdate({
         target: privacyConsents.userId,
@@ -3181,6 +3392,8 @@ export async function upsertPrivacyConsentRecord(
           analyticsOptIn: input.analyticsOptIn,
           employerSharingOptIn: input.employerSharingOptIn,
           communicationsOptIn: input.communicationsOptIn,
+          aiProcessingOptIn: resolvedAiOptIn,
+          policyVersion: '2027.1',
           updatedAt: new Date(),
         },
       })
@@ -3195,6 +3408,7 @@ export async function upsertPrivacyConsentRecord(
       analyticsOptIn: row.analyticsOptIn,
       employerSharingOptIn: row.employerSharingOptIn,
       communicationsOptIn: row.communicationsOptIn,
+      aiProcessingOptIn: row.aiProcessingOptIn ?? false,
       policyVersion: row.policyVersion,
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -3273,11 +3487,12 @@ export async function updateDeletionRequestStatusRecord(
   status: DeletionRequestStatus,
 ): Promise<DeletionRequestRecord> {
   try {
+    const now = new Date();
     const updatedRows = await db
       .update(deletionRequests)
       .set({
         status,
-        resolvedAt: status === 'completed' || status === 'cancelled' ? new Date() : null,
+        resolvedAt: status === 'completed' || status === 'cancelled' ? now : null,
       })
       .where(eq(deletionRequests.id, requestId))
       .returning();
@@ -3298,22 +3513,58 @@ export async function updateDeletionRequestStatusRecord(
         await db.delete(verificationDiscrepancies).where(eq(verificationDiscrepancies.studentId, st.id));
         await db.delete(collegeLedgerRecords).where(eq(collegeLedgerRecords.studentId, st.id));
         await db.delete(studentDocuments).where(eq(studentDocuments.studentId, st.id));
+        await db.delete(studentProjects).where(eq(studentProjects.studentId, st.id));
+        await db.delete(studentAchievements).where(eq(studentAchievements.studentId, st.id));
+        await db.delete(roadmaps).where(eq(roadmaps.studentId, st.id));
+        await db.delete(feedbackAppeals).where(eq(feedbackAppeals.studentId, st.id));
+        await db.delete(guidanceSessions).where(eq(guidanceSessions.studentId, st.id));
+        await db.delete(candidateShortlists).where(eq(candidateShortlists.studentId, st.id));
+        await db.delete(candidateInvites).where(eq(candidateInvites.studentId, st.id));
         await db
           .update(students)
           .set({
             phone: null,
             bio: null,
+            skills: [],
             resumeUrl: null,
             transcriptUrl: null,
             openDiscrepancyCount: 0,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(eq(students.id, st.id));
       }
+
+      await db.delete(guidanceSessions).where(eq(guidanceSessions.ownerUserId, row.userId));
+      await db.delete(candidateShortlists).where(eq(candidateShortlists.recruiterUserId, row.userId));
+      await db.delete(candidateInvites).where(eq(candidateInvites.recruiterUserId, row.userId));
+      await db.delete(notifications).where(eq(notifications.userId, row.userId));
+      await db.delete(driveBookmarks).where(eq(driveBookmarks.userId, row.userId));
+      await db
+        .update(auditLogs)
+        .set({
+          actorName: 'Deleted User',
+          actorEmail: 'deleted@anonymized.local',
+        })
+        .where(eq(auditLogs.actorUserId, row.userId));
+
+      await db
+        .update(users)
+        .set({
+          email: `deleted-user-${row.userId}@anonymized.local`,
+          fullName: 'Deleted User',
+          passwordHash: null,
+          avatarUrl: null,
+          assignedDepartment: null,
+          staffTitle: null,
+          accountStatus: 'suspended',
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(users.id, row.userId));
     }
 
     const userRows = await db.select().from(users).where(eq(users.id, row.userId)).limit(1);
-    const email = userRows[0]?.email ?? 'unknown@placify.edu.in';
+    const email = userRows[0]?.email ?? 'deleted@anonymized.local';
 
     return {
       id: row.id,

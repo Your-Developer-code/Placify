@@ -2,6 +2,7 @@ import { Award, CalendarClock, FileSpreadsheet } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { isCampusPlacementOfficer } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
+import { HubTabBar } from '../components/composites/index.ts';
 import { PageHeader } from '../components/templates/index.ts';
 import { ErrorState } from '../components/primitives/index.ts';
 import { ApplicationsPage } from './ApplicationsPage.tsx';
@@ -71,38 +72,24 @@ export function PipelineHubPage() {
               ? `Advance ${user?.companyName ?? 'company'} candidates from initial application triage through interviews, scorecards, and formal offers.`
               : 'Track your drive applications, confirm interview round slots, and review formal INR placement offers in one place.'
         }
-        action={
-          <div role="tablist" aria-label="Pipeline stages" className="seg">
-            {PIPELINE_TABS.map((tab) => {
-              const isSelected = tab.id === activeTab;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => handleTabChange(tab.id)}
-                  className="inline-flex items-center gap-1.5"
-                  style={
-                    isSelected
-                      ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                      : undefined
-                  }
-                >
-                  {tab.id === 'applications' && (
-                    <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {tab.id === 'interviews' && (
-                    <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  {tab.id === 'offers' && (
-                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        tabs={
+          <HubTabBar
+            ariaLabel="Pipeline stages"
+            activeId={activeTab}
+            onChange={handleTabChange}
+            tabs={PIPELINE_TABS.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+              icon:
+                tab.id === 'applications' ? (
+                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : tab.id === 'interviews' ? (
+                  <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                ),
+            }))}
+          />
         }
       />
 

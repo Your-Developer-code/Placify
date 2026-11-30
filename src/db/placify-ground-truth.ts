@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { eq, sql } from 'drizzle-orm';
 import { CAMPUS_DEPARTMENTS, normalizeDepartmentName } from '../contracts/index.ts';
-import { DEPARTMENT_TO_SYNTHETIC_CODE } from '../lib/usn.ts';
+import { DEPARTMENT_TO_SYNTHETIC_CODE, SYNTHETIC_MAIL_DOMAIN } from '../lib/usn.ts';
 import { hashPassword } from '../server/password.ts';
 import { db } from './index.ts';
 import {
@@ -26,7 +26,7 @@ import {
   users,
 } from './schema.ts';
 
-export const GROUND_TRUTH_MARKER_UID = 'placify-gt-admin-kerure';
+export const GROUND_TRUTH_MARKER_UID = 'placify-gt-admin-demo';
 export const GROUND_TRUTH_TOTAL_DRIVES = 84;
 export const GROUND_TRUTH_TOTAL_OFFERS = 3740;
 
@@ -246,14 +246,17 @@ const SYNTHETIC_LAST_NAMES = [
   'Verma',
 ];
 
-const OFFICER_FORBIDDEN_TOKENS = new Set([
-  'chandrashekhar',
-  'kerure',
-  'anusha',
-  'kodolli',
-  'patil',
-  'tejas',
-  'rayangoudar',
+const OFFICER_FORBIDDEN_FULL_NAMES = new Set([
+  'dr. arvind deshpande',
+  'arvind deshpande',
+  'kavita hegde',
+  'prof. suresh kamath',
+  'suresh kamath',
+  'dr. pramod bhat',
+  'pramod bhat',
+  'aarav deshmukh',
+  'meera kulkarni',
+  'rohan joshi',
 ]);
 
 function generateSyntheticStudentName(index: number): string {
@@ -262,13 +265,11 @@ function generateSyntheticStudentName(index: number): string {
     SYNTHETIC_LAST_NAMES[
       Math.floor(index / SYNTHETIC_FIRST_NAMES.length) % SYNTHETIC_LAST_NAMES.length
     ]!;
-  if (
-    OFFICER_FORBIDDEN_TOKENS.has(first.toLowerCase()) ||
-    OFFICER_FORBIDDEN_TOKENS.has(last.toLowerCase())
-  ) {
+  const fullName = `${first} ${last}`;
+  if (OFFICER_FORBIDDEN_FULL_NAMES.has(fullName.toLowerCase())) {
     return `Candidate ${index + 1}`;
   }
-  return `${first} ${last}`;
+  return fullName;
 }
 
 const BRANCH_WEIGHTS: ReadonlyArray<{ branch: (typeof CAMPUS_DEPARTMENTS)[number]; weight: number }> =
@@ -512,71 +513,71 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
   const rng = mulberry32(20270515);
 
   const officerHashes = {
-    kerure: hashPassword('Kerure@2027'),
-    kodolli: hashPassword('Kodolli@2027'),
-    patil: hashPassword('Patil@2027'),
-    rayangoudar: hashPassword('Rayangoudar@2027'),
+    admin: hashPassword('Admin@2027'),
+    officer: hashPassword('Officer@2027'),
+    coordinator: hashPassword('Coordinator@2027'),
+    mcaOfficer: hashPassword('Faculty@2027'),
     infosysRecruiter: hashPassword('Infosys@2027'),
     tiRecruiter: hashPassword('Texas@2027'),
     sharedStudent: hashPassword('Student@2027'),
   };
 
-  // 1. Seed 4 institution officers + 2 synthetic company recruiters for batch 2027
+  // 1. Seed 4 synthetic institution officers + 2 synthetic company recruiters for batch 2027
   const insertedStaffAndRecruiters = await db
     .insert(users)
     .values([
       {
         uid: GROUND_TRUTH_MARKER_UID,
-        email: 'chandrashekhar.kerure@example.edu',
-        fullName: 'Chandrashekhar Kerure',
-        passwordHash: officerHashes.kerure,
+        email: 'arvind.deshpande@demo.placify.local',
+        fullName: 'Dr. Arvind Deshpande',
+        passwordHash: officerHashes.admin,
         role: 'admin',
         accountStatus: 'active',
         assignedDepartment: null,
-        staffTitle: 'Placement Officer (BE/M.Tech) · source=public_data',
+        staffTitle: 'Placement Officer · Admin · source=synthetic',
       },
       {
-        uid: 'placify-gt-staff-kodolli',
-        email: 'anusha.kodolli@example.edu',
-        fullName: 'Anusha Kodolli',
-        passwordHash: officerHashes.kodolli,
+        uid: 'placify-gt-staff-officer',
+        email: 'kavita.hegde@demo.placify.local',
+        fullName: 'Kavita Hegde',
+        passwordHash: officerHashes.officer,
         role: 'staff',
         accountStatus: 'active',
         assignedDepartment: null,
-        staffTitle: 'Deputy Placement Officer · source=public_data',
+        staffTitle: 'Training & Placement Officer · source=synthetic',
       },
       {
-        uid: 'placify-gt-staff-patil',
-        email: 'r.c.patil@example.edu',
-        fullName: 'Prof. R. C. Patil',
-        passwordHash: officerHashes.patil,
+        uid: 'placify-gt-staff-coordinator',
+        email: 'suresh.kamath@demo.placify.local',
+        fullName: 'Prof. Suresh Kamath',
+        passwordHash: officerHashes.coordinator,
         role: 'staff',
         accountStatus: 'active',
         assignedDepartment: 'CSE',
-        staffTitle: 'Placement (BBA/B.Com/MBA) · source=public_data',
+        staffTitle: 'Faculty Placement Officer (CSE) · source=synthetic',
       },
       {
-        uid: 'placify-gt-staff-rayangoudar',
-        email: 'tejas.rayangoudar@example.edu',
-        fullName: 'Dr. Tejas Rayangoudar',
-        passwordHash: officerHashes.rayangoudar,
+        uid: 'placify-gt-staff-mca',
+        email: 'pramod.bhat@demo.placify.local',
+        fullName: 'Dr. Pramod Bhat',
+        passwordHash: officerHashes.mcaOfficer,
         role: 'staff',
         accountStatus: 'active',
         assignedDepartment: null,
-        staffTitle: 'Placement (BCA/MCA) · source=public_data',
+        staffTitle: 'Placement Coordinator (BCA/MCA) · source=synthetic',
       },
       {
         uid: 'placify-gt-recruiter-infosys',
-        email: 'recruiter.infosys@example.edu',
-        fullName: 'Infosys Campus Desk (Synthetic)',
+        email: 'neha.sharma@demo.placify.local',
+        fullName: 'Neha Sharma',
         passwordHash: officerHashes.infosysRecruiter,
         role: 'recruiter',
         accountStatus: 'active',
       },
       {
         uid: 'placify-gt-recruiter-ti',
-        email: 'recruiter.ti@example.edu',
-        fullName: 'Texas Instruments Campus Desk (Synthetic)',
+        email: 'vikram.nair@demo.placify.local',
+        fullName: 'Vikram Nair',
         passwordHash: officerHashes.tiRecruiter,
         role: 'recruiter',
         accountStatus: 'active',
@@ -585,8 +586,8 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
     .returning();
 
   const staffByUid = new Map(insertedStaffAndRecruiters.map((u) => [u.uid, u]));
-  const kerureUser = staffByUid.get(GROUND_TRUTH_MARKER_UID)!;
-  const kodolliUser = staffByUid.get('placify-gt-staff-kodolli')!;
+  const adminUser = staffByUid.get(GROUND_TRUTH_MARKER_UID)!;
+  const officerUser = staffByUid.get('placify-gt-staff-officer')!;
   const infosysRecruiterUser = staffByUid.get('placify-gt-recruiter-infosys')!;
   const tiRecruiterUser = staffByUid.get('placify-gt-recruiter-ti')!;
 
@@ -735,59 +736,61 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
     const branchCounters = new Map<string, number>();
 
     for (let i = 0; i < cohortSize; i += 1) {
-      let branch = pickBranchForIndex(i);
-      let isDemoSpecial = false;
-
-      if (batch === 2027 && i === 0) {
-        branch = 'CSE';
-        isDemoSpecial = true;
-      } else if (batch === 2027 && i === 1) {
-        branch = 'ECE';
-        isDemoSpecial = true;
-      } else if (batch === 2027 && i === 2) {
-        branch = 'Mechanical';
-        isDemoSpecial = true;
-      }
-
+      const branch = pickBranchForIndex(i);
       const code = DEPARTMENT_TO_SYNTHETIC_CODE[branch] ?? 'GEN';
       const seq = (branchCounters.get(code) ?? 0) + 1;
       branchCounters.set(code, seq);
 
       const rollNumber = `SYN${yy}${code}${String(seq).padStart(3, '0')}`;
-      const email = `${rollNumber.toLowerCase()}@example.edu`;
-      const cgpaVal =
-        batch === 2027 && i === 0
-          ? 8.85
-          : batch === 2027 && i === 1
-            ? 8.42
-            : batch === 2027 && i === 2
-              ? 7.55
-              : sampleTruncatedNormalCgpa(rng);
+      const isDemoCse = rollNumber === 'SYN27CSE001';
+      const isDemoEce = rollNumber === 'SYN27ECE002';
+      const isDemoMec = rollNumber === 'SYN27MEC003';
 
-      const activeBacklogs =
-        batch === 2027 && i === 2 ? 1 : rng() < 0.06 ? 1 : 0;
+      let email = `${rollNumber.toLowerCase()}@${SYNTHETIC_MAIL_DOMAIN}`;
+      let fullName = generateSyntheticStudentName(globalStudentCounter);
 
-      const isVerified = batch < 2027 || i === 0 || i === 1 || i % 3 !== 2;
+      if (isDemoCse) {
+        fullName = 'Aarav Deshmukh';
+        email = `aarav.deshmukh@${SYNTHETIC_MAIL_DOMAIN}`;
+      } else if (isDemoEce) {
+        fullName = 'Meera Kulkarni';
+        email = `meera.kulkarni@${SYNTHETIC_MAIL_DOMAIN}`;
+      } else if (isDemoMec) {
+        fullName = 'Rohan Joshi';
+        email = `rohan.joshi@${SYNTHETIC_MAIL_DOMAIN}`;
+      }
+
+      const cgpaVal = isDemoCse
+        ? 8.85
+        : isDemoEce
+          ? 8.42
+          : isDemoMec
+            ? 7.55
+            : sampleTruncatedNormalCgpa(rng);
+
+      const activeBacklogs = isDemoMec ? 1 : rng() < 0.06 ? 1 : 0;
+
+      const isVerified =
+        batch < 2027 || isDemoCse || isDemoEce || (!isDemoMec && i % 3 !== 2);
 
       allStudentDrafts.push({
         uid: `placify-syn-${rollNumber.toLowerCase()}`,
         email,
-        fullName: generateSyntheticStudentName(globalStudentCounter),
+        fullName,
         rollNumber,
         department: branch,
         graduationYear: batch,
         cgpa: cgpaVal.toFixed(2),
         activeBacklogs,
         skills: SKILL_BANK_BY_BRANCH[branch] ?? ['Problem Solving', 'Engineering'],
-        academicVerificationStatus: isDemoSpecial && i === 2 ? 'pending' : isVerified ? 'verified' : 'pending',
-        academicVerifiedByUserId: isDemoSpecial && i === 2 ? null : isVerified ? kodolliUser.id : null,
-        academicVerifiedByName: isDemoSpecial && i === 2 ? null : isVerified ? kodolliUser.fullName : null,
-        academicVerificationNote:
-          isDemoSpecial && i === 2
-            ? null
-            : isVerified
-              ? 'source=synthetic; verified cohort demo record'
-              : null,
+        academicVerificationStatus: isDemoMec ? 'pending' : isVerified ? 'verified' : 'pending',
+        academicVerifiedByUserId: isDemoMec ? null : isVerified ? officerUser.id : null,
+        academicVerifiedByName: isDemoMec ? null : isVerified ? officerUser.fullName : null,
+        academicVerificationNote: isDemoMec
+          ? null
+          : isVerified
+            ? 'source=synthetic; verified cohort demo record'
+            : null,
         bio: `source=synthetic; batch=${batch}; department=${branch}`,
       });
       globalStudentCounter += 1;
@@ -846,11 +849,11 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
           skills: s.skills,
           resumeUrl:
             s.graduationYear === 2027
-              ? `https://example.edu/resumes/${s.rollNumber.toLowerCase()}.pdf`
+              ? `https://${SYNTHETIC_MAIL_DOMAIN}/resumes/${s.rollNumber.toLowerCase()}.pdf`
               : null,
           transcriptUrl:
             s.graduationYear === 2027
-              ? `https://example.edu/transcripts/${s.rollNumber.toLowerCase()}.pdf`
+              ? `https://${SYNTHETIC_MAIL_DOMAIN}/transcripts/${s.rollNumber.toLowerCase()}.pdf`
               : null,
           isEligible: true,
           phone: null,
@@ -895,6 +898,7 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
       analyticsOptIn: true,
       employerSharingOptIn: true,
       communicationsOptIn: true,
+      aiProcessingOptIn: true,
       policyVersion: '2027.1',
     })),
   );
@@ -1114,11 +1118,11 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
         summary:
           'source=synthetic; academic capstone project demonstrating relational timetabling and REST APIs.',
         impactMetric: 'Synthetic capstone demo',
-        repoUrl: 'https://example.edu/projects/syn27cse001-scheduler',
+        repoUrl: `https://${SYNTHETIC_MAIL_DOMAIN}/projects/syn27cse001-scheduler`,
         liveUrl: null,
         verificationStatus: 'verified',
-        verifiedByUserId: kodolliUser.id,
-        verifiedByName: kodolliUser.fullName,
+        verifiedByUserId: officerUser.id,
+        verifiedByName: officerUser.fullName,
         verificationNote: 'Verified synthetic demo record',
         verifiedAt: new Date('2026-11-10T10:00:00Z'),
       },
@@ -1130,7 +1134,7 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
         summary:
           'source=synthetic; awaiting Faculty Verification Desk review for Batch 2027 placement cycle.',
         impactMetric: 'Pending verification',
-        repoUrl: 'https://example.edu/projects/syn27cse001-telemetry',
+        repoUrl: `https://${SYNTHETIC_MAIL_DOMAIN}/projects/syn27cse001-telemetry`,
         liveUrl: null,
         verificationStatus: 'pending',
       },
@@ -1158,8 +1162,8 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
         sizeBytes: samplePdfB64.length,
         contentBase64: samplePdfB64,
         verificationStatus: 'verified',
-        verifiedByUserId: kodolliUser.id,
-        verifiedByName: kodolliUser.fullName,
+        verifiedByUserId: officerUser.id,
+        verifiedByName: officerUser.fullName,
         verificationNote: 'Verified synthetic demo resume PDF',
         verifiedAt: new Date('2026-11-10T10:00:00Z'),
       },
@@ -1202,8 +1206,8 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
       techStack: ['Verilog', 'Python', 'Embedded C'],
       summary: 'source=synthetic; verified ECE project for Batch 2027 student showcase.',
       verificationStatus: 'verified',
-      verifiedByUserId: kodolliUser.id,
-      verifiedByName: kodolliUser.fullName,
+      verifiedByUserId: officerUser.id,
+      verifiedByName: officerUser.fullName,
       verificationNote: 'Verified synthetic demo record',
       verifiedAt: new Date('2026-11-10T10:00:00Z'),
     });
@@ -1219,8 +1223,8 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
     allowDreamUpgradeFromStandard: true,
     allowSuperDreamUpgradeFromDream: true,
     lockOnSuperDream: true,
-    updatedByUserId: kerureUser.id,
-    updatedByName: kerureUser.fullName,
+    updatedByUserId: adminUser.id,
+    updatedByName: adminUser.fullName,
   });
 
   await db.insert(platformSettings).values({
@@ -1228,14 +1232,14 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
     enableStudentSelfSignup: true,
     enableRecruiterInvites: true,
     maintenanceBanner: null,
-    updatedByUserId: kerureUser.id,
-    updatedByName: kerureUser.fullName,
+    updatedByUserId: adminUser.id,
+    updatedByName: adminUser.fullName,
   });
 
   await db.insert(announcements).values([
     {
-      authorUserId: kodolliUser.id,
-      authorName: kodolliUser.fullName,
+      authorUserId: officerUser.id,
+      authorName: officerUser.fullName,
       authorRole: 'staff',
       companyName: 'Infosys',
       title: 'Batch 2027 Placement Update: Infosys Roles (3.6 / 7 / 11 LPA)',
@@ -1248,8 +1252,8 @@ export async function seedGroundTruthPlacifyDatabase(): Promise<void> {
       pinned: true,
     },
     {
-      authorUserId: kerureUser.id,
-      authorName: kerureUser.fullName,
+      authorUserId: adminUser.id,
+      authorName: adminUser.fullName,
       authorRole: 'admin',
       companyName: 'Texas Instruments',
       title: 'Batch 2027 Internship Update: Texas Instruments Layout Intern',
@@ -1354,10 +1358,10 @@ export async function verifyGroundTruthSeedInDb(): Promise<GroundTruthVerificati
     FROM students s
     INNER JOIN users u ON s.user_id = u.id
     WHERE lower(u.full_name) IN (
-      'chandrashekhar kerure',
-      'anusha kodolli',
-      'prof. r. c. patil',
-      'dr. tejas rayangoudar'
+      'dr. arvind deshpande',
+      'kavita hegde',
+      'prof. suresh kamath',
+      'dr. pramod bhat'
     )
   `);
 

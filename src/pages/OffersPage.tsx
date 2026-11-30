@@ -4,30 +4,38 @@ import {
   ArrowUpRight,
   Award,
   Calendar,
+  CalendarPlus,
   Check,
+  Clock,
   FileText,
   Lock,
   MapPin,
   Plus,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  OFFER_STATUSES,
+  PLACEMENT_TIERS,
   createOfferSchema,
+  extendOfferValiditySchema,
+  isDepartmentCoordinator,
   type ApplicationRecord,
   type OfferRecord,
   type OfferStatus,
   type PaginatedResponse,
+  type PlacementTier,
 } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
-import { apiRequest } from '../lib/api-client.ts';
+import { apiRequest, extendOfferValidity } from '../lib/api-client.ts';
 import { formatInr, formatLpa, formatOfferCompensation } from '../lib/format-inr.ts';
 import {
   CompensationTierBadge,
   ConfirmationModal,
   ModalDialog,
+  SearchInput,
   StatusBadge,
   useToast,
 } from '../components/composites/index.ts';
@@ -40,17 +48,42 @@ import {
   Select,
   Skeleton,
   SurfaceCard,
+  Textarea,
 } from '../components/primitives/index.ts';
 import { OfferManagementTemplate } from '../components/templates/index.ts';
 
 export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, can } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
   const queryClient = useQueryClient();
 
   const [statusFilter, setStatusFilter] = useState<'all' | OfferStatus>('all');
+  const [tierFilter, setTierFilter] = useState<'all' | PlacementTier>('all');
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const statusParam = searchParams.get('status');
+    if (
+      statusParam === 'all' ||
+      (statusParam && (OFFER_STATUSES as readonly string[]).includes(statusParam))
+    ) {
+      setStatusFilter(statusParam as 'all' | OfferStatus);
+    }
+    const tierParam = searchParams.get('tier');
+    if (
+      tierParam === 'all' ||
+      (tierParam && (PLACEMENT_TIERS as readonly string[]).includes(tierParam))
+    ) {
+      setTierFilter(tierParam as 'all' | PlacementTier);
+    }
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+    }
+  }, [searchParams]);
   const [pendingDecision, setPendingDecision] = useState<{
     offer: OfferRecord;
     decision: Extract<OfferStatus, 'accepted' | 'declined'>;
@@ -62,6 +95,11 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [joiningDate, setJoiningDate] = useState<string>('2027-07-01');
   const [offerLocation, setOfferLocation] = useState<string>('Bengaluru');
   const [issueError, setIssueError] = useState<string | null>(null);
+
+  const [extendTarget, setExtendTarget] = useState<OfferRecord | null>(null);
+  const [extendDays, setExtendDays] = useState<string>('7');
+  const [extendReason, setExtendReason] = useState<string>('');
+  const [extendError, setExtendError] = useState<string | null>(null);
 
   const offersQuery = useQuery({
     queryKey: ['offers', user?.uid],
@@ -139,11 +177,51 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
     },
   });
 
+  const extendValidityMutation = useMutation({
+    mutationFn: (payload: { offerId: number; extendDays: number; reason: string }) =>
+      extendOfferValidity(payload.offerId, {
+        extendDays: payload.extendDays,
+        reason: payload.reason,
+      }),
+    onSuccess: async (updated) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['offer-letter', String(updated.id)] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ]);
+      setExtendTarget(null);
+      setExtendReason('');
+      setExtendError(null);
+      announce(`Offer validity extended for ${updated.studentName}`);
+      pushToast({
+        tone: 'success',
+        title: 'Offer Deadline Extended',
+        description: updated.expiresAt
+          ? `New response deadline: ${format(new Date(updated.expiresAt), 'MMM d, yyyy')}.`
+          : 'Offer response deadline updated.',
+      });
+    },
+    onError: (err: unknown) => {
+      setExtendError(err instanceof Error ? err.message : 'Unable to extend offer validity');
+    },
+  });
+
   const allOffers = offersQuery.data?.items ?? [];
   const filteredOffers = useMemo(() => {
-    if (statusFilter === 'all') return allOffers;
-    return allOffers.filter((o) => o.status === statusFilter);
-  }, [allOffers, statusFilter]);
+    const q = search.trim().toLowerCase();
+    return allOffers.filter((o) => {
+      if (statusFilter !== 'all' && o.status !== statusFilter) return false;
+      if (tierFilter !== 'all' && o.compensationTier !== tierFilter) return false;
+      if (!q) return true;
+      return (
+        o.companyName.toLowerCase().includes(q) ||
+        o.roleTitle.toLowerCase().includes(q) ||
+        o.studentName.toLowerCase().includes(q) ||
+        o.studentDepartment.toLowerCase().includes(q) ||
+        o.location.toLowerCase().includes(q)
+      );
+    });
+  }, [allOffers, statusFilter, tierFilter, search]);
 
   const offerCandidateApps = useMemo(() => {
     const items = eligibleAppsQuery.data?.items ?? [];
@@ -188,6 +266,29 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
     issueOfferMutation.mutate(parsed.data);
   };
 
+  const canExtendOffer =
+    Boolean(user) &&
+    !isDepartmentCoordinator(user) &&
+    (user?.role === 'recruiter' || user?.role === 'staff' || user?.role === 'admin');
+
+  const handleExtendSubmit = (): void => {
+    if (!extendTarget) return;
+    setExtendError(null);
+    const parsed = extendOfferValiditySchema.safeParse({
+      extendDays: Number(extendDays),
+      reason: extendReason.trim(),
+    });
+    if (!parsed.success) {
+      setExtendError(parsed.error.issues[0]?.message ?? 'Enter valid extension days and reason');
+      return;
+    }
+    extendValidityMutation.mutate({
+      offerId: extendTarget.id,
+      extendDays: parsed.data.extendDays,
+      reason: parsed.data.reason,
+    });
+  };
+
   if (offersQuery.isLoading) {
     return (
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -219,39 +320,85 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
             : 'Review formal INR CTC compensation packages, tier upgrade eligibility, joining dates, and printable offer letters.'
         }
         headerAction={
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="w-40">
-              <Select
-                label="Filter Status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as 'all' | OfferStatus)}
-                options={[
-                  { value: 'all', label: `All (${allOffers.length})` },
-                  { value: 'pending', label: 'Pending' },
-                  { value: 'accepted', label: 'Accepted' },
-                  { value: 'declined', label: 'Declined' },
-                ]}
-              />
-            </div>
-            {can('offer:issue') && (
-              <Button
-                variant="primary"
-                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                onClick={openIssueModal}
-              >
-                Extend Offer
-              </Button>
-            )}
-          </div>
+          can('offer:issue') ? (
+            <Button
+              variant="primary"
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={openIssueModal}
+            >
+              Extend Offer
+            </Button>
+          ) : undefined
         }
         summaryBanner={
-          allOffers.some((o) => o.status === 'pending') && user?.role === 'student' ? (
-            <Alert
-              tone="info"
-              title="Pending Offer Decisions"
-              description="Accepting an offer confirms your placement tier under campus rules. Super-Dream acceptance concludes further campus applications."
-            />
-          ) : undefined
+          <div className="space-y-4">
+            {allOffers.some((o) => o.status === 'pending') && user?.role === 'student' && (
+              <Alert
+                tone="info"
+                title="Pending Offer Decisions"
+                description="Accepting an offer confirms your placement tier under campus rules. Super-Dream acceptance concludes further campus applications."
+              />
+            )}
+            <SurfaceCard padding="sm">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-12 items-end">
+                <div className="md:col-span-6">
+                  <SearchInput
+                    label="Search Offers"
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Company, role, candidate, department, or city..."
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <Select
+                    label="Filter Status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as 'all' | OfferStatus)}
+                    options={[
+                      { value: 'all', label: `All (${allOffers.length})` },
+                      { value: 'pending', label: 'Pending' },
+                      { value: 'accepted', label: 'Accepted' },
+                      { value: 'declined', label: 'Declined' },
+                      { value: 'expired', label: 'Expired' },
+                    ]}
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <Select
+                    label="Compensation Tier"
+                    value={tierFilter}
+                    onChange={(e) => setTierFilter(e.target.value as 'all' | PlacementTier)}
+                    options={[
+                      { value: 'all', label: 'All Tiers' },
+                      { value: 'standard', label: 'Standard' },
+                      { value: 'dream', label: 'Dream' },
+                      { value: 'super_dream', label: 'Super-Dream' },
+                    ]}
+                  />
+                </div>
+              </div>
+              {(search || statusFilter !== 'all' || tierFilter !== 'all') && (
+                <div className="mt-3 flex items-center justify-end border-t border-[var(--border)] pt-3">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearch('');
+                      setStatusFilter('all');
+                      setTierFilter('all');
+                      const next = new URLSearchParams(searchParams);
+                      next.delete('search');
+                      next.delete('status');
+                      next.delete('tier');
+                      setSearchParams(next, { replace: true });
+                    }}
+                  >
+                    Reset Filters
+                  </Button>
+                </div>
+              )}
+            </SurfaceCard>
+          </div>
         }
         offersGrid={
           filteredOffers.length === 0 ? (
@@ -261,22 +408,53 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
                 description={
                   allOffers.length === 0
                     ? 'Once an employer or Placement Cell extends an offer from an active interview pipeline, it will appear here.'
-                    : 'Switch the status filter above to view all recorded offers.'
+                    : 'Reset search, status, or compensation tier filters above to view all recorded offers.'
                 }
-                actionLabel={can('offer:issue') && allOffers.length === 0 ? 'Extend Offer' : undefined}
-                onAction={can('offer:issue') && allOffers.length === 0 ? openIssueModal : undefined}
+                actionLabel={
+                  allOffers.length === 0
+                    ? can('offer:issue')
+                      ? 'Extend Offer'
+                      : undefined
+                    : 'Reset Filters'
+                }
+                onAction={
+                  allOffers.length === 0
+                    ? can('offer:issue')
+                      ? openIssueModal
+                      : undefined
+                    : () => {
+                        setSearch('');
+                        setStatusFilter('all');
+                        setTierFilter('all');
+                        const next = new URLSearchParams(searchParams);
+                        next.delete('search');
+                        next.delete('status');
+                        next.delete('tier');
+                        setSearchParams(next, { replace: true });
+                      }
+                }
               />
             </div>
           ) : (
             filteredOffers.map((offer, idx) => {
               const isPending = offer.status === 'pending';
-              const canRespond = can('offer:respond') && isPending;
+              const expiresTime = offer.expiresAt ? new Date(offer.expiresAt).getTime() : null;
+              const isExpired =
+                offer.status === 'expired' ||
+                (isPending && expiresTime !== null && Number.isFinite(expiresTime) && expiresTime < Date.now());
+              const daysRemaining =
+                expiresTime !== null && Number.isFinite(expiresTime)
+                  ? Math.ceil((expiresTime - Date.now()) / (24 * 60 * 60 * 1000))
+                  : null;
+              const canRespond = can('offer:respond') && isPending && !isExpired;
               const upgradeBlocked =
                 Boolean(offer.upgradeDelta && !offer.upgradeDelta.meetsUpgradeRule);
               const canAccept = canRespond && !upgradeBlocked;
 
               let acceptDisabledReason: string;
-              if (!isPending) {
+              if (isExpired) {
+                acceptDisabledReason = 'Offer response deadline has expired';
+              } else if (!isPending) {
                 acceptDisabledReason = `Offer already ${offer.status}`;
               } else if (!can('offer:respond')) {
                 acceptDisabledReason = 'Only the recipient student can accept this offer';
@@ -372,7 +550,34 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
                         <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                         Starts {format(new Date(offer.joiningDate), 'MMM d, yyyy')}
                       </span>
+                      {offer.expiresAt && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono tabular-nums ${
+                            isExpired
+                              ? 'text-[var(--error)] font-semibold'
+                              : daysRemaining !== null && daysRemaining <= 2 && isPending
+                                ? 'text-[var(--warning)] font-semibold'
+                                : ''
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          {isExpired
+                            ? `Expired ${format(new Date(offer.expiresAt), 'MMM d, yyyy')}`
+                            : isPending && daysRemaining !== null
+                              ? `Valid until ${format(new Date(offer.expiresAt), 'MMM d, yyyy')} (${daysRemaining}d left)`
+                              : `Deadline ${format(new Date(offer.expiresAt), 'MMM d, yyyy')}`}
+                          {typeof offer.extensionCount === 'number' && offer.extensionCount > 0
+                            ? ` · Ext ×${offer.extensionCount}`
+                            : ''}
+                        </span>
+                      )}
                     </div>
+
+                    {offer.lastExtensionReason && (
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Extension note: {offer.lastExtensionReason}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
@@ -385,22 +590,43 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
                       <Button
                         variant="outline"
                         size="sm"
+                        className="whitespace-nowrap shrink-0"
                         leftIcon={<FileText className="h-3.5 w-3.5" aria-hidden="true" />}
                         onClick={() => navigate(`/offers/${offer.id}/letter`)}
                       >
                         Offer Letter
                       </Button>
 
+                      {canExtendOffer && (offer.status === 'pending' || offer.status === 'expired') && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="whitespace-nowrap shrink-0"
+                          leftIcon={<CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => {
+                            setExtendTarget(offer);
+                            setExtendDays('7');
+                            setExtendReason('');
+                            setExtendError(null);
+                          }}
+                        >
+                          Extend Validity
+                        </Button>
+                      )}
+
                       {can('offer:respond') && (
                         <>
                           <Button
                             variant="outline"
                             size="sm"
+                            className="whitespace-nowrap shrink-0"
                             disabled={!canRespond}
                             disabledReason={
-                              !isPending
-                                ? `Offer already ${offer.status}`
-                                : 'Only the recipient student can decline this offer'
+                              isExpired
+                                ? 'Offer response deadline has expired'
+                                : !isPending
+                                  ? `Offer already ${offer.status}`
+                                  : 'Only the recipient student can decline this offer'
                             }
                             leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
                             onClick={() => setPendingDecision({ offer, decision: 'declined' })}
@@ -410,6 +636,7 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
                           <Button
                             variant="primary"
                             size="sm"
+                            className="whitespace-nowrap shrink-0"
                             disabled={!canAccept}
                             disabledReason={acceptDisabledReason}
                             leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -539,6 +766,60 @@ export function OffersPage({ embedded = false }: { embedded?: boolean } = {}) {
         tone={pendingDecision?.decision === 'declined' ? 'danger' : 'primary'}
         isConfirming={decisionMutation.isPending}
       />
+
+      <ModalDialog
+        isOpen={extendTarget !== null}
+        onClose={() => setExtendTarget(null)}
+        title="Extend Offer Decision Deadline"
+        description={
+          extendTarget
+            ? `${extendTarget.companyName} · ${extendTarget.studentName} (${extendTarget.roleTitle})`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setExtendTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              isLoading={extendValidityMutation.isPending}
+              onClick={handleExtendSubmit}
+            >
+              Confirm Extension
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {extendError && (
+            <Alert tone="error" title="Extension Error" description={extendError} />
+          )}
+          <Input
+            label="Additional Validity Days (1–30)"
+            type="number"
+            min={1}
+            max={30}
+            required
+            value={extendDays}
+            onChange={(e) => setExtendDays(e.target.value)}
+            hint={
+              extendTarget?.expiresAt
+                ? `Current deadline: ${format(new Date(extendTarget.expiresAt), 'MMM d, yyyy')}`
+                : undefined
+            }
+          />
+          <Textarea
+            label="Audit Reason for Extension"
+            required
+            rows={3}
+            value={extendReason}
+            onChange={(e) => setExtendReason(e.target.value)}
+            placeholder="e.g. Candidate requested 5-day window awaiting final exam schedule confirmation."
+          />
+        </div>
+      </ModalDialog>
     </>
   );
 }

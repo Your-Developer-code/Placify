@@ -167,7 +167,7 @@ async function runDoctor() {
   }
 
   console.log('\nNext commands:');
-  console.log('  npm run db:seed   # Seed 28 USN students (01fe23...@kletech.ac.in), 10 companies & analytics');
+  console.log('  npm run db:seed   # Seed synthetic KLE Tech dataset (84 drives, 3,740 offers, @demo.placify.local accounts)');
   console.log('  npm run dev       # Start Placify at http://localhost:3000\n');
 
   if (hasFatal) {

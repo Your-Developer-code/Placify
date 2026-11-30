@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   UX_FEEDBACK_STATUSES,
   updatePlatformSettingsSchema,
@@ -25,6 +26,7 @@ import { useAuth } from '../contexts/AuthContext.tsx';
 import { useLiveAnnouncer } from '../contexts/LiveAnnouncerContext.tsx';
 import { apiRequest } from '../lib/api-client.ts';
 import {
+  HubTabBar,
   KpiMetricTile,
   ModalDialog,
   UserRoleBadge,
@@ -72,16 +74,44 @@ function formatUptime(seconds: number): string {
 
 export function PlatformStudioPage() {
   const { user, can } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
   const { announce } = useLiveAnnouncer();
 
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'config' | 'feedback' | 'diagnostics' =
+    rawTab === 'feedback' || rawTab === 'diagnostics' ? rawTab : 'config';
+  const handleTabChange = (
+    nextTab: 'config' | 'feedback' | 'diagnostics',
+    feedbackStatus?: 'all' | UxFeedbackStatus,
+  ): void => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', nextTab);
+    if (feedbackStatus) {
+      next.set('feedbackStatus', feedbackStatus);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
   const [bannerDraft, setBannerDraft] = useState('');
+  const [rescheduleCutoffDraft, setRescheduleCutoffDraft] = useState('24');
+  const [offerValidityDraft, setOfferValidityDraft] = useState('7');
   const [feedbackFilter, setFeedbackFilter] = useState<'all' | UxFeedbackStatus>('all');
   const [triageTarget, setTriageTarget] = useState<UxFeedbackRecord | null>(null);
   const [triageStatus, setTriageStatus] = useState<UxFeedbackStatus>('planned');
   const [triageNotes, setTriageNotes] = useState('');
   const [triageError, setTriageError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fbParam = searchParams.get('feedbackStatus');
+    if (
+      fbParam === 'all' ||
+      (fbParam && (UX_FEEDBACK_STATUSES as readonly string[]).includes(fbParam))
+    ) {
+      setFeedbackFilter(fbParam as 'all' | UxFeedbackStatus);
+    }
+  }, [searchParams]);
 
   const studioQuery = useQuery({
     queryKey: ['platform', 'studio', user?.uid],
@@ -92,6 +122,8 @@ export function PlatformStudioPage() {
   useEffect(() => {
     if (studioQuery.data) {
       setBannerDraft(studioQuery.data.settings.maintenanceBanner ?? '');
+      setRescheduleCutoffDraft(String(studioQuery.data.settings.interviewRescheduleCutoffHours ?? 24));
+      setOfferValidityDraft(String(studioQuery.data.settings.offerValidityDays ?? 7));
     }
   }, [studioQuery.data]);
 
@@ -213,6 +245,22 @@ export function PlatformStudioPage() {
     updateSettingsMutation.mutate(parsed.data);
   };
 
+  const handleSavePolicyWindows = (): void => {
+    const parsed = updatePlatformSettingsSchema.safeParse({
+      interviewRescheduleCutoffHours: Number(rescheduleCutoffDraft),
+      offerValidityDays: Number(offerValidityDraft),
+    });
+    if (!parsed.success) {
+      pushToast({
+        tone: 'error',
+        title: 'Invalid Window Setting',
+        description: parsed.error.issues[0]?.message ?? 'Check numeric ranges for cutoff and validity windows.',
+      });
+      return;
+    }
+    updateSettingsMutation.mutate(parsed.data);
+  };
+
   const handleSubmitTriage = (): void => {
     if (!triageTarget) return;
     setTriageError(null);
@@ -241,6 +289,31 @@ export function PlatformStudioPage() {
           </>
         }
         subtitle="Manage runtime feature flags, campus-wide operational banners, live database diagnostics, and continuous user-experience feedback."
+        tabs={
+          <HubTabBar
+            ariaLabel="Platform studio sections"
+            activeId={activeTab}
+            onChange={(tab) => handleTabChange(tab)}
+            tabs={[
+              {
+                id: 'config',
+                label: 'Configuration',
+                icon: <Sliders className="h-3.5 w-3.5" aria-hidden="true" />,
+              },
+              {
+                id: 'feedback',
+                label: 'UX Feedback Inbox',
+                icon: <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />,
+                count: diagnostics.counts.openFeedback,
+              },
+              {
+                id: 'diagnostics',
+                label: 'Runtime Diagnostics',
+                icon: <Cpu className="h-3.5 w-3.5" aria-hidden="true" />,
+              },
+            ]}
+          />
+        }
       />
 
       {/* Live Diagnostics KPI Strip */}
@@ -252,6 +325,7 @@ export function PlatformStudioPage() {
           value={diagnostics.counts.users}
           context={`${diagnostics.counts.students} students · ${diagnostics.counts.pendingApprovals} pending`}
           icon={<Users className="h-4 w-4" aria-hidden="true" />}
+          to="/governance?tab=users&status=pending_approval"
         />
         <KpiMetricTile
           tilt
@@ -260,6 +334,7 @@ export function PlatformStudioPage() {
           value={diagnostics.counts.drives}
           context={`${diagnostics.counts.applications} apps · ${diagnostics.counts.offers} offers`}
           icon={<Briefcase className="h-4 w-4" aria-hidden="true" />}
+          to="/drives"
         />
         <KpiMetricTile
           tilt
@@ -268,6 +343,7 @@ export function PlatformStudioPage() {
           value={diagnostics.connectedSseClients}
           context={`Uptime ${formatUptime(diagnostics.uptimeSeconds)} · ${diagnostics.nodeVersion}`}
           icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => handleTabChange('diagnostics')}
         />
         <KpiMetricTile
           tilt
@@ -276,12 +352,13 @@ export function PlatformStudioPage() {
           value={diagnostics.counts.openFeedback}
           context={`${feedback.length} total campus reports`}
           icon={<MessageSquare className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => handleTabChange('feedback', 'open')}
         />
       </div>
 
-      {/* Feature Flags & Runtime Environment */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <SurfaceCard staggerMs={60} className="lg:col-span-7 space-y-4">
+      {activeTab === 'config' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          <SurfaceCard staggerMs={60} className="lg:col-span-7 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <Heading level={2}>Runtime Feature Switches</Heading>
@@ -307,7 +384,7 @@ export function PlatformStudioPage() {
             <div className="py-3">
               <Switch
                 label="Student Self-Signup"
-                description="Allow students to register directly with college USN or @example.edu mail."
+                description="Allow students to register directly with college USN or @demo.placify.local mail."
                 checked={settings.enableStudentSelfSignup}
                 disabled={updateSettingsMutation.isPending}
                 onChange={(checked) => handleToggleFlag('enableStudentSelfSignup', checked)}
@@ -323,97 +400,172 @@ export function PlatformStudioPage() {
               />
             </div>
           </div>
+          </SurfaceCard>
 
-          <div className="space-y-3 border-t border-[var(--border)] pt-4">
-            <Input
-              label="Global Campus Maintenance / Notice Banner"
-              value={bannerDraft}
-              onChange={(e) => setBannerDraft(e.target.value)}
-              placeholder="Optional top-of-workspace alert (e.g. Placement portal maintenance 8:00–8:30 PM IST)"
-              hint="Leave blank and click Save Banner to hide the global notice."
-            />
-            <div className="flex flex-wrap justify-end gap-2">
-              {settings.maintenanceBanner && (
+          <SurfaceCard staggerMs={90} className="lg:col-span-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Heading level={2}>Operational Windows &amp; Banner</Heading>
+                <Text muted size="xs" className="mt-0.5">
+                  Configure global campus banners and interview/offer timing cutoffs.
+                </Text>
+              </div>
+              <Save className="h-5 w-5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+            </div>
+
+            <div className="space-y-3">
+              <Input
+                label="Global Campus Maintenance / Notice Banner"
+                value={bannerDraft}
+                onChange={(e) => setBannerDraft(e.target.value)}
+                placeholder="Optional top-of-workspace alert (e.g. Placement portal maintenance 8:00–8:30 PM IST)"
+                hint="Leave blank and click Save Banner to hide the global notice."
+              />
+              <div className="flex flex-wrap justify-end gap-2">
+                {settings.maintenanceBanner && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isLoading={updateSettingsMutation.isPending}
+                    onClick={() => {
+                      setBannerDraft('');
+                      handleSaveBanner(null);
+                    }}
+                  >
+                    Clear Banner
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="primary"
                   isLoading={updateSettingsMutation.isPending}
-                  onClick={() => {
-                    setBannerDraft('');
-                    handleSaveBanner(null);
-                  }}
+                  leftIcon={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => handleSaveBanner(bannerDraft.trim() || null)}
                 >
-                  Clear Banner
+                  Save Banner
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="primary"
-                isLoading={updateSettingsMutation.isPending}
-                leftIcon={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
-                onClick={() => handleSaveBanner(bannerDraft.trim() || null)}
-              >
-                Save Banner
-              </Button>
+              </div>
             </div>
-          </div>
-        </SurfaceCard>
 
-        <SurfaceCard staggerMs={90} className="lg:col-span-5 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <Heading level={2}>Runtime Diagnostics</Heading>
-              <Text muted size="xs" className="mt-0.5">
-                Live server, storage engine, and AI integration health snapshot.
-              </Text>
+            <div className="space-y-3 border-t border-[var(--border)] pt-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  label="Interview Reschedule Cutoff (Hours)"
+                  type="number"
+                  min={0}
+                  max={168}
+                  value={rescheduleCutoffDraft}
+                  onChange={(e) => setRescheduleCutoffDraft(e.target.value)}
+                  hint="Minimum notice before slot start (0–168h)."
+                />
+                <Input
+                  label="Default Offer Validity (Days)"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={offerValidityDraft}
+                  onChange={(e) => setOfferValidityDraft(e.target.value)}
+                  hint="Days before pending offers expire (1–60d)."
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  isLoading={updateSettingsMutation.isPending}
+                  leftIcon={<Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={handleSavePolicyWindows}
+                >
+                  Save Window Rules
+                </Button>
+              </div>
             </div>
-            <Cpu className="h-5 w-5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-          </div>
+          </SurfaceCard>
+        </div>
+      )}
 
-          <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-[var(--muted-foreground)]">Database Engine</span>
-              <span className="font-mono font-semibold text-[var(--foreground)]">
-                {diagnostics.dbEngine}
-              </span>
+      {activeTab === 'diagnostics' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+          <SurfaceCard staggerMs={60} className="lg:col-span-7 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Heading level={2}>Runtime Diagnostics</Heading>
+                <Text muted size="xs" className="mt-0.5">
+                  Live server, storage engine, and AI integration health snapshot.
+                </Text>
+              </div>
+              <Cpu className="h-5 w-5 text-[var(--primary)] shrink-0" aria-hidden="true" />
             </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-[var(--muted-foreground)]">Node Runtime</span>
-              <span className="font-mono font-semibold text-[var(--foreground)]">
-                {diagnostics.nodeVersion}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-[var(--muted-foreground)]">Server Uptime</span>
-              <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                {formatUptime(diagnostics.uptimeSeconds)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-[var(--muted-foreground)]">Gemini Mentor Key</span>
-              <Badge
-                tone={diagnostics.aiConfigured ? 'success' : 'info'}
-                label={diagnostics.aiConfigured ? 'Live API Active' : 'Grounded Sandbox Mode'}
-              />
-            </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <span className="text-[var(--muted-foreground)]">Pending User Approvals</span>
-              <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
-                {diagnostics.counts.pendingApprovals}
-              </span>
-            </div>
-          </div>
 
-          <Alert
-            tone="info"
-            title="Built for Continuous Campus Iteration"
-            description="Every user can report UX friction via the sidebar feedback button. Triage reports below into Planned or Shipped."
-          />
-        </SurfaceCard>
-      </div>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Database Engine</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {diagnostics.dbEngine}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Node Runtime</span>
+                <span className="font-mono font-semibold text-[var(--foreground)]">
+                  {diagnostics.nodeVersion}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Server Uptime</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                  {formatUptime(diagnostics.uptimeSeconds)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Gemini Mentor Key</span>
+                <Badge
+                  tone={diagnostics.aiConfigured ? 'success' : 'info'}
+                  label={diagnostics.aiConfigured ? 'Live API Active' : 'Grounded Sandbox Mode'}
+                />
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Pending User Approvals</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                  {diagnostics.counts.pendingApprovals}
+                </span>
+              </div>
+            </div>
+          </SurfaceCard>
+
+          <SurfaceCard staggerMs={90} className="lg:col-span-5 space-y-4">
+            <Heading level={3}>Telemetry &amp; Stream Health</Heading>
+            <div className="rounded-[var(--radius-md)] border border-[var(--border)] divide-y divide-[var(--border)] text-xs">
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Connected SSE Clients</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                  {diagnostics.connectedSseClients}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Tracked Applications</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                  {diagnostics.counts.applications}
+                </span>
+              </div>
+              <div className="flex items-center justify-between px-3.5 py-2.5">
+                <span className="text-[var(--muted-foreground)]">Issued Placement Offers</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--foreground)]">
+                  {diagnostics.counts.offers}
+                </span>
+              </div>
+            </div>
+            <Alert
+              tone="info"
+              title="Built for Continuous Campus Iteration"
+              description="Every user can report UX friction via the sidebar feedback button. Triage reports in the UX Feedback Inbox tab."
+            />
+          </SurfaceCard>
+        </div>
+      )}
 
       {/* UX Feedback Triage Inbox */}
-      <SurfaceCard staggerMs={120} className="space-y-4">
+      {activeTab === 'feedback' && (
+      <SurfaceCard staggerMs={60} className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
@@ -496,6 +648,7 @@ export function PlatformStudioPage() {
           </div>
         )}
       </SurfaceCard>
+      )}
 
       {/* Triage Modal */}
       <ModalDialog

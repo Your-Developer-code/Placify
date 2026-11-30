@@ -19,9 +19,6 @@ const DrivesPage = lazy(() =>
 const PipelineHubPage = lazy(() =>
   import('./pages/PipelineHubPage.tsx').then((m) => ({ default: m.PipelineHubPage })),
 );
-const ApplicationsPage = lazy(() =>
-  import('./pages/ApplicationsPage.tsx').then((m) => ({ default: m.ApplicationsPage })),
-);
 const AnalyticsPrepPage = lazy(() =>
   import('./pages/AnalyticsPrepPage.tsx').then((m) => ({ default: m.AnalyticsPrepPage })),
 );
@@ -45,6 +42,9 @@ const ProfilePage = lazy(() =>
 );
 const PortfolioPrintPage = lazy(() =>
   import('./pages/PortfolioPrintPage.tsx').then((m) => ({ default: m.PortfolioPrintPage })),
+);
+const RoadmapPage = lazy(() =>
+  import('./pages/RoadmapPage.tsx').then((m) => ({ default: m.RoadmapPage })),
 );
 const TalentDirectoryPage = lazy(() =>
   import('./pages/TalentDirectoryPage.tsx').then((m) => ({ default: m.TalentDirectoryPage })),
@@ -153,8 +153,8 @@ function ApplicationsRouteView() {
   const location = useLocation();
   if (isLoading) return <RouteFallback />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role === 'staff' || user.role === 'admin') {
-    return <ApplicationsPage />;
+  if (user.role === 'staff' && !isCampusPlacementOfficer(user)) {
+    return <Navigate to="/roster" replace />;
   }
   return <Navigate to={`/pipeline?tab=applications${location.search ? `&${location.search.slice(1)}` : ''}`} replace />;
 }
@@ -258,6 +258,14 @@ export default function App() {
                             element={
                               <ProtectedRoute allowedRoles={['student']}>
                                 <PortfolioPrintPage />
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/roadmap"
+                            element={
+                              <ProtectedRoute allowedRoles={['student']}>
+                                <RoadmapPage />
                               </ProtectedRoute>
                             }
                           />

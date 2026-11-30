@@ -18,7 +18,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CompaniesPage } from './CompaniesPage.tsx';
 import {
@@ -28,6 +28,7 @@ import {
   createApplicationSchema,
   createCompanyOutreachSchema,
   createDriveSchema,
+  departmentMatches,
   isCampusPlacementOfficer,
   updateCompanyOutreachSchema,
   updateDriveSchema,
@@ -56,6 +57,7 @@ import { formatDriveCompensation, formatInr, formatLpa } from '../lib/format-inr
 import {
   CompensationTierBadge,
   DriveHrRosterModal,
+  HubTabBar,
   ModalDialog,
   SlideOverDrawer,
   Tabs,
@@ -111,6 +113,59 @@ export function DrivesPage() {
   const [tierFilter, setTierFilter] = useState('all');
   const [eligibleOnly, setEligibleOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
+
+  useEffect(() => {
+    const driveIdParam = searchParams.get('driveId');
+    if (driveIdParam) {
+      const parsedId = Number(driveIdParam);
+      if (Number.isInteger(parsedId) && parsedId > 0) {
+        setDossierDriveId(parsedId);
+      }
+    }
+
+    const cycleParam = searchParams.get('cycle');
+    if (cycleParam === 'batch2027' || cycleParam === 'historical' || cycleParam === 'all') {
+      setCycleFilter(cycleParam);
+    }
+
+    const eligibleParam = searchParams.get('eligible');
+    if (eligibleParam === '1' || eligibleParam === 'true') {
+      setEligibleOnly(true);
+    } else if (eligibleParam === '0' || eligibleParam === 'false') {
+      setEligibleOnly(false);
+    }
+
+    const savedParam = searchParams.get('saved');
+    if (savedParam === '1' || savedParam === 'true') {
+      setSavedOnly(true);
+    } else if (savedParam === '0' || savedParam === 'false') {
+      setSavedOnly(false);
+    }
+
+    const tierParam = searchParams.get('tier');
+    if (
+      tierParam === 'standard' ||
+      tierParam === 'dream' ||
+      tierParam === 'super_dream' ||
+      tierParam === 'all'
+    ) {
+      setTierFilter(tierParam);
+    }
+
+    const deptParam = searchParams.get('department');
+    if (deptParam) {
+      setDepartmentFilter(deptParam);
+    }
+
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      if (rawTab === 'outreach') {
+        setOutreachSearch(searchParam);
+      } else {
+        setSearch(searchParam);
+      }
+    }
+  }, [searchParams, rawTab]);
 
   const [applyDrive, setApplyDrive] = useState<PlacementDrive | null>(null);
   const [coverNote, setCoverNote] = useState('');
@@ -456,7 +511,8 @@ export function DrivesPage() {
       const matchesMode = workModeFilter === 'all' || d.workMode === workModeFilter;
       const matchesIndustry = industryFilter === 'all' || d.industry === industryFilter;
       const matchesDept =
-        departmentFilter === 'all' || d.eligibleDepartments.includes(departmentFilter);
+        departmentFilter === 'all' ||
+        departmentMatches(departmentFilter, d.eligibleDepartments);
       const matchesTier = tierFilter === 'all' || d.compensationTier === tierFilter;
       const matchesEligibility =
         !eligibleOnly ||
@@ -784,77 +840,53 @@ export function DrivesPage() {
                 : 'Scannable role cards with eligibility rules matching, INR CTC breakdowns, round blueprints, and live drive updates.'
         }
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {(canBrowseCompaniesTab || canBrowseOutreachTab) && (
-              <div role="tablist" aria-label="Drives, outreach, and partners" className="seg">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'drives'}
-                  onClick={() => handleTabChange('drives')}
-                  style={
-                    activeTab === 'drives'
-                      ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                      : undefined
-                  }
-                >
-                  Active Drives
-                </button>
-                {canBrowseOutreachTab && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'outreach'}
-                    onClick={() => handleTabChange('outreach')}
-                    className="inline-flex items-center gap-1.5"
-                    style={
-                      activeTab === 'outreach'
-                        ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                        : undefined
-                    }
-                  >
-                    <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Corporate Outreach</span>
-                  </button>
-                )}
-                {canBrowseCompaniesTab && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'companies'}
-                    onClick={() => handleTabChange('companies')}
-                    className="inline-flex items-center gap-1.5"
-                    style={
-                      activeTab === 'companies'
-                        ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                        : undefined
-                    }
-                  >
-                    <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{user?.role === 'recruiter' ? 'Company Profile' : 'Partner Companies'}</span>
-                  </button>
-                )}
-              </div>
-            )}
-            {activeTab === 'drives' && can('drive:write') && (
-              <Button
-                variant="primary"
-                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                onClick={openCreateDriveModal}
-              >
-                Publish Drive
-              </Button>
-            )}
-            {activeTab === 'outreach' && can('outreach:manage') && (
-              <Button
-                variant="primary"
-                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                onClick={openCreateOutreachModal}
-              >
-                Log Company Outreach
-              </Button>
-            )}
-          </div>
+          activeTab === 'drives' && can('drive:write') ? (
+            <Button
+              variant="primary"
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={openCreateDriveModal}
+            >
+              Publish Drive
+            </Button>
+          ) : activeTab === 'outreach' && can('outreach:manage') ? (
+            <Button
+              variant="primary"
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={openCreateOutreachModal}
+            >
+              Log Company Outreach
+            </Button>
+          ) : undefined
+        }
+        tabs={
+          canBrowseCompaniesTab || canBrowseOutreachTab ? (
+            <HubTabBar
+              ariaLabel="Drives, outreach, and partners"
+              activeId={activeTab}
+              onChange={handleTabChange}
+              tabs={[
+                { id: 'drives', label: 'Active Drives' },
+                ...(canBrowseOutreachTab
+                  ? [
+                      {
+                        id: 'outreach' as const,
+                        label: 'Corporate Outreach',
+                        icon: <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />,
+                      },
+                    ]
+                  : []),
+                ...(canBrowseCompaniesTab
+                  ? [
+                      {
+                        id: 'companies' as const,
+                        label: user?.role === 'recruiter' ? 'Company Profile' : 'Partner Companies',
+                        icon: <Building2 className="h-3.5 w-3.5" aria-hidden="true" />,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          ) : undefined
         }
       />
 
@@ -1175,39 +1207,26 @@ export function DrivesPage() {
 
       {/* Structured Filter Bar */}
       <SurfaceCard staggerMs={60} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="tablist" aria-label="Placement drive cycle" className="seg">
-            {(
-              [
-                { id: 'batch2027', label: 'Batch 2027 Open Cycle' },
-                { id: 'historical', label: 'Historical Archive (2019–2026)' },
-                { id: 'all', label: 'All Drives' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={cycleFilter === opt.id}
-                onClick={() => setCycleFilter(opt.id)}
-                style={
-                  cycleFilter === opt.id
-                    ? { background: 'var(--acc)', color: 'var(--on)', fontWeight: 600 }
-                    : undefined
-                }
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
-            {cycleFilter === 'batch2027'
-              ? 'Active & Batch 2027 campus drives'
-              : cycleFilter === 'historical'
-                ? 'Closed campus drives from 2019–2026'
-                : 'Complete campus recruitment archive'}
-          </span>
-        </div>
+        <HubTabBar
+          ariaLabel="Placement drive cycle"
+          size="sm"
+          activeId={cycleFilter}
+          onChange={setCycleFilter}
+          tabs={[
+            { id: 'batch2027', label: 'Batch 2027 Open Cycle' },
+            { id: 'historical', label: 'Historical Archive (2019–2026)' },
+            { id: 'all', label: 'All Drives' },
+          ]}
+          rightSlot={
+            <span className="font-mono text-xs tabular-nums text-[var(--muted-foreground)]">
+              {cycleFilter === 'batch2027'
+                ? 'Active & Batch 2027 campus drives'
+                : cycleFilter === 'historical'
+                  ? 'Closed campus drives from 2019–2026'
+                  : 'Complete campus recruitment archive'}
+            </span>
+          }
+        />
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           <div className="md:col-span-4">
@@ -1278,6 +1297,43 @@ export function DrivesPage() {
                 checked={eligibleOnly}
                 onChange={setEligibleOnly}
               />
+            )}
+            {(search ||
+              workModeFilter !== 'all' ||
+              industryFilter !== 'all' ||
+              departmentFilter !== 'all' ||
+              tierFilter !== 'all' ||
+              eligibleOnly ||
+              savedOnly ||
+              cycleFilter !== 'batch2027') && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCycleFilter('batch2027');
+                  setSearch('');
+                  setWorkModeFilter('all');
+                  setIndustryFilter('all');
+                  setDepartmentFilter('all');
+                  setTierFilter('all');
+                  setEligibleOnly(false);
+                  setSavedOnly(false);
+                  const next = new URLSearchParams(searchParams);
+                  for (const key of [
+                    'search',
+                    'cycle',
+                    'eligible',
+                    'saved',
+                    'tier',
+                    'department',
+                  ]) {
+                    next.delete(key);
+                  }
+                  setSearchParams(next, { replace: true });
+                }}
+              >
+                Reset Filters
+              </Button>
             )}
           </div>
         </div>
@@ -1523,7 +1579,14 @@ export function DrivesPage() {
       {/* Rich Company & Job Dossier Drawer */}
       <SlideOverDrawer
         isOpen={dossierDriveId !== null}
-        onClose={() => setDossierDriveId(null)}
+        onClose={() => {
+          setDossierDriveId(null);
+          if (searchParams.has('driveId')) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('driveId');
+            setSearchParams(next, { replace: true });
+          }
+        }}
         title={
           dossierQuery.data
             ? `${dossierQuery.data.drive.companyName} — ${

@@ -59,7 +59,7 @@ async function startServer(): Promise<void> {
   try {
     await ensureSeededDatabase();
   } catch (err) {
-    logger.warn({ err }, 'Startup database seed check failed; continuing server boot');
+    logger.warn({ err }, 'Startup database initialization failed; continuing server boot');
   }
 
   const app = createApp();
@@ -81,7 +81,10 @@ async function startServer(): Promise<void> {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    logger.info({ port, env: isProduction ? 'production' : 'development' }, 'Placify server listening');
+    logger.info(
+      { port, env: isProduction ? 'production' : 'development' },
+      'Placify server listening',
+    );
   });
 }
 

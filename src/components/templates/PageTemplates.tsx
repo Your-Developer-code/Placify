@@ -7,23 +7,27 @@ export interface PageHeaderProps {
   subtitle: string;
   eyebrow?: string;
   action?: ReactNode;
+  tabs?: ReactNode;
 }
 
-export function PageHeader({ title, subtitle, eyebrow, action }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, eyebrow, action, tabs }: PageHeaderProps) {
   return (
-    <div className="rise mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow && (
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--primary)]">
-            {eyebrow}
-          </p>
-        )}
-        <Heading level={1}>{title}</Heading>
-        <Text muted className="mt-1 max-w-2xl">
-          {subtitle}
-        </Text>
+    <div className="rise mb-6 space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          {eyebrow && (
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--primary)]">
+              {eyebrow}
+            </p>
+          )}
+          <Heading level={1}>{title}</Heading>
+          <Text muted className="mt-1 max-w-2xl">
+            {subtitle}
+          </Text>
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {tabs && <div className="border-t border-[var(--border)] pt-3">{tabs}</div>}
     </div>
   );
 }
@@ -34,18 +38,22 @@ export function DashboardOverviewTemplate({
   eyebrow,
   heroSlot,
   headerAction,
+  tabs,
   kpiGrid,
   primarySection,
   secondarySection,
+  balancedGrid = false,
 }: {
   title?: ReactNode;
   subtitle?: string;
   eyebrow?: string;
   heroSlot?: ReactNode;
   headerAction?: ReactNode;
+  tabs?: ReactNode;
   kpiGrid: ReactNode;
   primarySection: ReactNode;
-  secondarySection: ReactNode;
+  secondarySection?: ReactNode;
+  balancedGrid?: boolean;
 }) {
   return (
     <div className="space-y-6">
@@ -55,10 +63,22 @@ export function DashboardOverviewTemplate({
       <section aria-label="Key metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiGrid}
       </section>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-8 space-y-6">{primarySection}</div>
-        <div className="lg:col-span-4 space-y-6">{secondarySection}</div>
-      </div>
+      {tabs}
+      {secondarySection ? (
+        balancedGrid ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
+            <div className="space-y-6">{primarySection}</div>
+            <div className="space-y-6">{secondarySection}</div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+            <div className="lg:col-span-8 space-y-6">{primarySection}</div>
+            <div className="lg:col-span-4 space-y-6">{secondarySection}</div>
+          </div>
+        )
+      ) : (
+        <div className="space-y-6">{primarySection}</div>
+      )}
     </div>
   );
 }

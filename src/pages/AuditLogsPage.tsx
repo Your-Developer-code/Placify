@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { AuditLogRecord, PaginatedResponse } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts';
@@ -13,7 +14,7 @@ import {
   UserRoleBadge,
   type DataColumn,
 } from '../components/composites/index.ts';
-import { Badge, ErrorState, Select, SurfaceCard } from '../components/primitives/index.ts';
+import { Badge, Button, ErrorState, Select, SurfaceCard } from '../components/primitives/index.ts';
 import { DataTableDirectoryTemplate } from '../components/templates/index.ts';
 
 const ACTION_OPTIONS = [
@@ -46,10 +47,27 @@ const ACTION_OPTIONS = [
 
 export function AuditLogsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, can } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 220);
   const [actionFilter, setActionFilter] = useState('all');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const actionParam = searchParams.get('action');
+    if (
+      actionParam === 'all' ||
+      (actionParam && ACTION_OPTIONS.some((opt) => opt.value === actionParam))
+    ) {
+      setActionFilter(actionParam);
+      setPage(1);
+    }
+    const searchParam = searchParams.get('search');
+    if (searchParam !== null) {
+      setSearch(searchParam);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const queryParams = new URLSearchParams({
     page: String(page),
@@ -187,6 +205,25 @@ export function AuditLogsPage({ embedded = false }: { embedded?: boolean } = {})
               />
             </div>
           </div>
+          {(search || actionFilter !== 'all') && (
+            <div className="mt-3 flex items-center justify-end border-t border-[var(--border)] pt-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch('');
+                  setActionFilter('all');
+                  setPage(1);
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('search');
+                  next.delete('action');
+                  setSearchParams(next, { replace: true });
+                }}
+              >
+                Reset Filters
+              </Button>
+            </div>
+          )}
         </SurfaceCard>
       }
       table={

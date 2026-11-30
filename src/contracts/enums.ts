@@ -123,6 +123,13 @@ export const SCORECARD_RECOMMENDATIONS = [
 ] as const;
 export type ScorecardRecommendation = (typeof SCORECARD_RECOMMENDATIONS)[number];
 
+export const FEEDBACK_APPEAL_STATUSES = [
+  'pending',
+  'resolved_accepted',
+  'resolved_dismissed',
+] as const;
+export type FeedbackAppealStatus = (typeof FEEDBACK_APPEAL_STATUSES)[number];
+
 export const INVITE_STATUSES = ['pending', 'accepted', 'declined'] as const;
 export type InviteStatus = (typeof INVITE_STATUSES)[number];
 
@@ -254,7 +261,11 @@ export const PERMISSIONS = [
   'policy:manage',
   'user:manage',
   'platform:manage',
+  'announcement:read',
   'announcement:create',
+  'notification:read',
+  'feedback:submit',
+  'roadmap:verify',
   'dashboard:student',
   'dashboard:staff',
   'dashboard:admin',
@@ -306,6 +317,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'analytics:read',
     'privacy:manage_own',
     'policy:read',
+    'notification:read',
+    'announcement:read',
+    'feedback:submit',
     'dashboard:student',
     'guidance:use',
   ],
@@ -326,7 +340,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'analytics:read',
     'csv:export',
     'policy:read',
+    'notification:read',
+    'announcement:read',
     'announcement:create',
+    'feedback:submit',
     'dashboard:recruiter',
   ],
   staff: [
@@ -344,6 +361,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'outreach:manage',
     'portfolio:verify',
     'portfolio:bulk_verify',
+    'roadmap:verify',
     'verification:ledger_sync',
     'roster:signoff',
     'talent:read',
@@ -352,7 +370,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'csv:import',
     'csv:export',
     'policy:read',
+    'notification:read',
+    'announcement:read',
     'announcement:create',
+    'feedback:submit',
     'dashboard:staff',
   ],
   admin: [
@@ -372,6 +393,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'outreach:manage',
     'portfolio:verify',
     'portfolio:bulk_verify',
+    'roadmap:verify',
     'verification:ledger_sync',
     'roster:signoff',
     'talent:read',
@@ -386,7 +408,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>>
     'policy:manage',
     'user:manage',
     'platform:manage',
+    'notification:read',
+    'announcement:read',
     'announcement:create',
+    'feedback:submit',
     'dashboard:admin',
   ],
 };

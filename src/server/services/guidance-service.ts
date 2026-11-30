@@ -31,6 +31,7 @@ import { logger } from '../logger.ts';
 import { evaluateStudentDriveEligibility } from '../repositories/operations-repository.ts';
 import {
   getDriveDossierRecord,
+  getPrivacyConsentRecord,
   getStudentPortfolioByStudentId,
   getStudentProfileByUserId,
   listDrives,
@@ -43,6 +44,15 @@ async function ensureGuidanceBotEnabled(): Promise<void> {
   if (!cfg.enableGuidanceBot) {
     throw new ForbiddenError(
       'AI Placement Mentor is currently disabled in Platform Studio settings.',
+    );
+  }
+}
+
+async function ensureStudentAiProcessingConsent(studentUserId: number): Promise<void> {
+  const consent = await getPrivacyConsentRecord(studentUserId);
+  if (!consent.aiProcessingOptIn) {
+    throw new ForbiddenError(
+      'AI Placement Mentor requires DPDP AI Processing opt-in consent. Enable "AI-Assisted Preparation & Document OCR" in Privacy & DPDP (/privacy).',
     );
   }
 }
@@ -355,7 +365,7 @@ function buildSystemInstruction(params: {
 - Required Skills: ${drive.requiredSkills.join(', ') || 'None specified'}
 - Preferred Skills: ${drive.preferredSkills.join(', ') || 'None specified'}
 - Academic Cutoffs: Min CGPA ${drive.minCgpa.toFixed(1)}, Departments: ${drive.eligibleDepartments.join(', ')}, Backlog Policy: ${drive.backlogPolicy ?? 'Zero active backlogs'}
-- Deterministic Eligibility Check for ${profile.fullName}: ${evaluation.eligible ? `ELIGIBLE (Skill Match ${evaluation.matchScore}%)` : `NOT YET ELIGIBLE (${evaluation.failedRules.join('; ')})`}
+- Deterministic Eligibility Check for Candidate (${profile.department}): ${evaluation.eligible ? `ELIGIBLE (Skill Match ${evaluation.matchScore}%)` : `NOT YET ELIGIBLE (${evaluation.failedRules.join('; ')})`}
 - Matched Skills: ${evaluation.matchedSkills.join(', ') || 'None'}
 - Missing Required Skills: ${evaluation.missingSkills.join(', ') || 'None'}
 - Selection Rounds:\n${roundsSummary}
@@ -381,15 +391,14 @@ ${company ? `- Engineering Culture: ${company.engineeringCulture}` : ''}
     'You are the Placify Placement Guidance Bot — a candid, practical, encouraging university Training & Placement mentor advising Indian engineering students and placement staff.',
     FOCUS_ROLE_INSTRUCTIONS[focusMode],
     actorRole === 'staff'
-      ? `SESSION PARTICIPANT: You are speaking with a Placify Placement Staff mentor advising student ${profile.fullName}. Tailor recommendations so the placement officer can coach the student effectively.`
-      : `SESSION PARTICIPANT: You are speaking directly with student ${profile.fullName}. Address them directly in second person ("you") using crisp, actionable guidance.`,
-    `STUDENT PROFILE & SKILLSET:
-- Name: ${profile.fullName} (${profile.rollNumber})
+      ? `SESSION PARTICIPANT: You are speaking with a Placify Placement Staff mentor advising a ${profile.department} (Class of ${profile.graduationYear}) candidate. Tailor recommendations so the placement officer can coach the student effectively.`
+      : `SESSION PARTICIPANT: You are speaking directly with a ${profile.department} (Class of ${profile.graduationYear}) student candidate. Address them directly in second person ("you") using crisp, actionable guidance.`,
+    `ANONYMIZED STUDENT PROFILE & SKILLSET:
 - Department: ${profile.department} | Class of ${profile.graduationYear}
 - CGPA: ${profile.cgpa.toFixed(2)} / 10.0 | Active Backlogs: ${profile.activeBacklogs}
 - Declared Technical Skills: ${profile.skills.join(', ') || 'None listed'}
 - Resume Attached: ${profile.resumeUrl ? 'Yes' : 'Not yet attached'}
-- Bio: ${profile.bio ?? 'Not specified'}`,
+- Summary Note: ${profile.bio ?? 'Not specified'}`,
     `PROJECTS (${projects.filter((p) => p.verificationStatus === 'verified').length} verified of ${projects.length} total):\n${projectLines}`,
     `ACHIEVEMENTS & CREDENTIALS (${achievements.filter((a) => a.verificationStatus === 'verified').length} verified of ${achievements.length} total):\n${achievementLines}`,
     driveContextSection,
@@ -674,6 +683,7 @@ async function prepareChatExecution(actor: UserSummary, input: GuidanceChatReque
     actor,
     input.studentId,
   );
+  await ensureStudentAiProcessingConsent(profile.userId);
 
   let hydratedHistory = input.history;
   if (input.sessionId) {

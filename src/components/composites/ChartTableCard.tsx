@@ -485,7 +485,7 @@ export function VerticalBarChart({
       <div className="relative w-full overflow-x-auto">
         {hovered && (
           <div
-            className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--glass2)] px-3 py-2 text-xs shadow-lg backdrop-blur-md"
+            className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--glass2)] px-3 py-2 text-xs shadow-lg"
             style={{ left: `${hoveredXPercent}%` }}
           >
             <p className="font-semibold text-[var(--foreground)] whitespace-nowrap">{hovered.label}</p>
@@ -828,7 +828,7 @@ export function AreaLineTrendChart({
       <div className="relative w-full overflow-x-auto">
         {activePoint && (
           <div
-            className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--glass2)] px-3 py-2 text-xs shadow-lg backdrop-blur-md"
+            className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--glass2)] px-3 py-2 text-xs shadow-lg"
             style={{ left: `${tooltipLeftPct}%` }}
           >
             <div className="flex items-center justify-between gap-3">

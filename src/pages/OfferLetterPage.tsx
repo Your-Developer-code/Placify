@@ -105,6 +105,14 @@ export function OfferLetterPage() {
             <p className="font-mono text-xs tabular-nums text-slate-600">
               Issued: {format(new Date(offer.issuedAt), 'dd MMM yyyy')}
             </p>
+            {offer.expiresAt && (
+              <p className="font-mono text-xs tabular-nums text-slate-600">
+                Valid Until: {format(new Date(offer.expiresAt), 'dd MMM yyyy')}
+                {typeof offer.extensionCount === 'number' && offer.extensionCount > 0
+                  ? ` (+${offer.extensionCount} ext.)`
+                  : ''}
+              </p>
+            )}
             {offer.respondedAt && (
               <p className="font-mono text-xs tabular-nums text-emerald-700 font-medium">
                 {offer.status === 'accepted' ? 'Accepted' : 'Responded'}:{' '}

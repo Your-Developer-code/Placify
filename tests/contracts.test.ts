@@ -846,7 +846,7 @@ describe('Placify Domain Contracts & Strict Role Isolation RBAC', () => {
       'KLE Technological University Provisional Transcript',
       'Candidate: Aarav Kulkarni',
       'USN: 01FE23BCS001 / SYN27ECE002',
-      'Email: aarav.kulkarni@example.edu',
+      'Email: aarav.deshmukh@demo.placify.local',
       'Phone: +91 9876543210',
       'Aadhaar: 1234 5678 9012',
       'CGPA: 8.74 | 10th: 91.50% | 12th: 89.00% | Active Backlogs: 0',
@@ -857,7 +857,7 @@ describe('Placify Domain Contracts & Strict Role Isolation RBAC', () => {
     expect(redacted.redactedText).not.toContain('Aarav Kulkarni');
     expect(redacted.redactedText).not.toContain('01FE23BCS001');
     expect(redacted.redactedText).not.toContain('SYN27ECE002');
-    expect(redacted.redactedText).not.toContain('aarav.kulkarni@example.edu');
+    expect(redacted.redactedText).not.toContain('aarav.deshmukh@demo.placify.local');
     expect(redacted.redactedText).not.toContain('9876543210');
     expect(redacted.redactedText).not.toContain('1234 5678 9012');
     expect(redacted.redactedText).toContain('[REDACTED_NAME]');

@@ -32,6 +32,8 @@ function toPlatformSettingsRecord(
     enableStudentSelfSignup: row.enableStudentSelfSignup,
     enableRecruiterInvites: row.enableRecruiterInvites,
     maintenanceBanner: row.maintenanceBanner ?? null,
+    interviewRescheduleCutoffHours: row.interviewRescheduleCutoffHours ?? 24,
+    offerValidityDays: row.offerValidityDays ?? 7,
     updatedByName: row.updatedByName ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -66,6 +68,8 @@ export async function getPlatformSettingsRecord(): Promise<PlatformSettingsRecor
         enableStudentSelfSignup: true,
         enableRecruiterInvites: true,
         maintenanceBanner: null,
+        interviewRescheduleCutoffHours: 24,
+        offerValidityDays: 7,
         updatedByName: 'System Default',
       })
       .returning();
@@ -88,6 +92,8 @@ export async function getPublicPlatformConfig(): Promise<PlatformPublicConfig> {
     enableStudentSelfSignup: settings.enableStudentSelfSignup,
     enableRecruiterInvites: settings.enableRecruiterInvites,
     maintenanceBanner: settings.maintenanceBanner,
+    interviewRescheduleCutoffHours: settings.interviewRescheduleCutoffHours ?? 24,
+    offerValidityDays: settings.offerValidityDays ?? 7,
   };
 }
 
@@ -114,6 +120,12 @@ export async function updatePlatformSettingsRecord(
     if (input.maintenanceBanner !== undefined) {
       const trimmed = input.maintenanceBanner?.trim() ?? '';
       updateSet.maintenanceBanner = trimmed.length > 0 ? trimmed : null;
+    }
+    if (input.interviewRescheduleCutoffHours !== undefined) {
+      updateSet.interviewRescheduleCutoffHours = input.interviewRescheduleCutoffHours;
+    }
+    if (input.offerValidityDays !== undefined) {
+      updateSet.offerValidityDays = input.offerValidityDays;
     }
 
     const updated = await db

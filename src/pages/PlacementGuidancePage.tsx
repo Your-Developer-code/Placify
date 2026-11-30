@@ -38,6 +38,7 @@ import type {
   GuidanceModel,
   GuidanceSessionDetail,
   GuidanceSessionRecord,
+  PrivacyConsent,
 } from '../contracts/index.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { apiRequest, streamGuidanceChat } from '../lib/api-client.ts';
@@ -239,6 +240,14 @@ export function PlacementGuidancePage({ embedded = false }: { embedded?: boolean
     staleTime: 60_000,
     retry: false,
   });
+
+  const consentQuery = useQuery<PrivacyConsent>({
+    queryKey: ['privacy', 'consent', user?.uid],
+    queryFn: () => apiRequest<PrivacyConsent>('/api/privacy/consent'),
+    enabled: user?.role === 'student',
+  });
+
+  const aiOptedOut = user?.role === 'student' && consentQuery.data?.aiProcessingOptIn === false;
 
   const student = contextQuery.data?.student ?? null;
   const drives = contextQuery.data?.drives ?? [];
@@ -611,6 +620,23 @@ export function PlacementGuidancePage({ embedded = false }: { embedded?: boolean
           title="Placement Guidance Bot"
           subtitle="Multi-turn Gemini mentorship grounded in student skills, verified projects, achievements, and company job descriptions."
           action={guidanceControls}
+        />
+      )}
+
+      {aiOptedOut && (
+        <Alert
+          tone="warning"
+          title="AI-Assisted Guidance Paused (DPDP Consent)"
+          description="AI processing is currently disabled in your DPDP Privacy settings. Enable AI-Assisted Preparation to resume Placement Guidance Bot mentorship."
+          action={
+            <Link
+              to="/privacy"
+              className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface-muted)] whitespace-nowrap"
+            >
+              Manage AI Consent
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          }
         />
       )}
 

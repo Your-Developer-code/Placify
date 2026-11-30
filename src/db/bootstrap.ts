@@ -1,4 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite';
+import { ROADMAP_DDL_STATEMENTS } from './roadmap-ddl.ts';
 
 const SCHEMA_STATEMENTS: readonly string[] = [
   `DO $$ BEGIN CREATE TYPE user_role AS ENUM ('student', 'staff', 'admin', 'recruiter'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
@@ -28,6 +29,7 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   `DO $$ BEGIN CREATE TYPE sync_run_status AS ENUM ('running', 'completed', 'failed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
   `DO $$ BEGIN CREATE TYPE discrepancy_severity AS ENUM ('blocking', 'warning'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
   `DO $$ BEGIN CREATE TYPE discrepancy_status AS ENUM ('open', 'student_submitted_fix', 'resolved_synced_to_ledger', 'resolved_officer_override', 'dismissed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+  `DO $$ BEGIN CREATE TYPE feedback_appeal_status AS ENUM ('pending', 'resolved_accepted', 'resolved_dismissed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
 
   `CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -53,6 +55,7 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_by_name TEXT;`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP;`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason TEXT;`,
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP;`,
   `CREATE INDEX IF NOT EXISTS users_role_idx ON users (role);`,
   `CREATE INDEX IF NOT EXISTS users_status_idx ON users (account_status);`,
 
@@ -290,10 +293,12 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     cover_note TEXT,
     resume_snapshot TEXT,
     staff_notes TEXT,
+    eligibility_snapshot JSONB,
     applied_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
     deleted_at TIMESTAMP
   );`,
+  `ALTER TABLE applications ADD COLUMN IF NOT EXISTS eligibility_snapshot JSONB;`,
   `CREATE INDEX IF NOT EXISTS applications_student_idx ON applications (student_id);`,
   `CREATE INDEX IF NOT EXISTS applications_drive_idx ON applications (drive_id);`,
   `CREATE INDEX IF NOT EXISTS applications_status_idx ON applications (status);`,
@@ -311,11 +316,13 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     location_or_link TEXT NOT NULL,
     interviewer_name TEXT NOT NULL,
     status interview_status NOT NULL DEFAULT 'scheduled',
+    reschedule_count INTEGER NOT NULL DEFAULT 0,
     notes TEXT,
     created_by_user_id INTEGER REFERENCES users(id),
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE interviews ADD COLUMN IF NOT EXISTS reschedule_count INTEGER NOT NULL DEFAULT 0;`,
   `CREATE INDEX IF NOT EXISTS interviews_student_idx ON interviews (student_id);`,
   `CREATE INDEX IF NOT EXISTS interviews_application_idx ON interviews (application_id);`,
   `CREATE INDEX IF NOT EXISTS interviews_scheduled_idx ON interviews (scheduled_at);`,
@@ -333,11 +340,17 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     status offer_status NOT NULL DEFAULT 'pending',
     ctc_breakdown_snapshot JSONB,
     letter_reference TEXT,
+    expires_at TIMESTAMP,
+    extension_count INTEGER NOT NULL DEFAULT 0,
+    last_extension_reason TEXT,
     issued_at TIMESTAMP NOT NULL DEFAULT NOW(),
     responded_at TIMESTAMP
   );`,
   `ALTER TABLE offers ADD COLUMN IF NOT EXISTS ctc_breakdown_snapshot JSONB;`,
   `ALTER TABLE offers ADD COLUMN IF NOT EXISTS letter_reference TEXT;`,
+  `ALTER TABLE offers ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP;`,
+  `ALTER TABLE offers ADD COLUMN IF NOT EXISTS extension_count INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE offers ADD COLUMN IF NOT EXISTS last_extension_reason TEXT;`,
   `CREATE INDEX IF NOT EXISTS offers_student_idx ON offers (student_id);`,
   `CREATE INDEX IF NOT EXISTS offers_status_idx ON offers (status);`,
 
@@ -351,10 +364,34 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     communication_score INTEGER NOT NULL,
     overall_recommendation scorecard_recommendation NOT NULL,
     feedback_summary TEXT NOT NULL,
+    released_feedback_tags TEXT[] NOT NULL DEFAULT '{}',
+    student_visible_summary TEXT,
+    feedback_release_status TEXT NOT NULL DEFAULT 'internal',
+    feedback_released_at TIMESTAMP,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS released_feedback_tags TEXT[] NOT NULL DEFAULT '{}';`,
+  `ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS student_visible_summary TEXT;`,
+  `ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS feedback_release_status TEXT NOT NULL DEFAULT 'internal';`,
+  `ALTER TABLE interview_scorecards ADD COLUMN IF NOT EXISTS feedback_released_at TIMESTAMP;`,
   `CREATE INDEX IF NOT EXISTS interview_scorecards_interview_idx ON interview_scorecards (interview_id);`,
+
+  `CREATE TABLE IF NOT EXISTS feedback_appeals (
+    id SERIAL PRIMARY KEY,
+    interview_id INTEGER NOT NULL UNIQUE REFERENCES interviews(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    status feedback_appeal_status NOT NULL DEFAULT 'pending',
+    officer_note TEXT,
+    resolved_by_user_id INTEGER REFERENCES users(id),
+    resolved_by_name TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    resolved_at TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  );`,
+  `CREATE INDEX IF NOT EXISTS feedback_appeals_student_idx ON feedback_appeals (student_id);`,
+  `CREATE INDEX IF NOT EXISTS feedback_appeals_status_idx ON feedback_appeals (status);`,
 
   `CREATE TABLE IF NOT EXISTS candidate_shortlists (
     id SERIAL PRIMARY KEY,
@@ -436,12 +473,14 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS privacy_consents (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-    analytics_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
-    employer_sharing_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
-    communications_opt_in BOOLEAN NOT NULL DEFAULT TRUE,
-    policy_version TEXT NOT NULL DEFAULT '2026.1',
+    analytics_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+    employer_sharing_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+    communications_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+    ai_processing_opt_in BOOLEAN NOT NULL DEFAULT FALSE,
+    policy_version TEXT NOT NULL DEFAULT '2027.1',
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE privacy_consents ADD COLUMN IF NOT EXISTS ai_processing_opt_in BOOLEAN NOT NULL DEFAULT FALSE;`,
 
   `CREATE TABLE IF NOT EXISTS deletion_requests (
     id SERIAL PRIMARY KEY,
@@ -520,10 +559,14 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     enable_student_self_signup BOOLEAN NOT NULL DEFAULT TRUE,
     enable_recruiter_invites BOOLEAN NOT NULL DEFAULT TRUE,
     maintenance_banner TEXT,
+    interview_reschedule_cutoff_hours INTEGER NOT NULL DEFAULT 24,
+    offer_validity_days INTEGER NOT NULL DEFAULT 7,
     updated_by_user_id INTEGER REFERENCES users(id),
     updated_by_name TEXT,
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
   );`,
+  `ALTER TABLE platform_settings ADD COLUMN IF NOT EXISTS interview_reschedule_cutoff_hours INTEGER NOT NULL DEFAULT 24;`,
+  `ALTER TABLE platform_settings ADD COLUMN IF NOT EXISTS offer_validity_days INTEGER NOT NULL DEFAULT 7;`,
 
   `CREATE TABLE IF NOT EXISTS ux_feedback (
     id SERIAL PRIMARY KEY,
@@ -617,6 +660,7 @@ const SCHEMA_STATEMENTS: readonly string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS drive_roster_signoffs_drive_idx ON drive_roster_signoffs (drive_id);`,
   `CREATE INDEX IF NOT EXISTS drive_roster_signoffs_created_idx ON drive_roster_signoffs (created_at);`,
+  ...ROADMAP_DDL_STATEMENTS,
 ];
 
 export interface SqlExecutor {

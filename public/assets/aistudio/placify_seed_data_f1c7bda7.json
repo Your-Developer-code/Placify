@@ -19,19 +19,19 @@
   "officers": [
    {
     "role": "Placement Officer (BE/M.Tech)",
-    "name": "Chandrashekhar Kerure"
+    "name": "Dr. Arvind Deshpande"
    },
    {
     "role": "Deputy Placement Officer",
-    "name": "Anusha Kodolli"
+    "name": "Kavita Hegde"
    },
    {
     "role": "Placement (BBA/B.Com/MBA)",
-    "name": "Prof. R. C. Patil"
+    "name": "Prof. Suresh Kamath"
    },
    {
     "role": "Placement (BCA/MCA)",
-    "name": "Dr. Tejas Rayangoudar"
+    "name": "Dr. Pramod Bhat"
    }
   ],
   "branches_be": [
@@ -1657,7 +1657,7 @@
    ],
    "status": "search_snippet_only",
    "linkedin_posted_relative": null,
-   "notes": "Kerure post text: 8 students from 2026 batch"
+   "notes": "Placement officer post text: 8 students from 2026 batch"
   },
   {
    "id": "2027-infosys",
@@ -1683,7 +1683,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "4w",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer)"
   },
   {
    "id": "2027-infosys-2",
@@ -1709,7 +1709,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "4w",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer)"
   },
   {
    "id": "2027-infosys-3",
@@ -1735,7 +1735,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "4d",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer)"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer)"
   },
   {
    "id": "2027-ittiam-think-video",
@@ -1763,7 +1763,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "1mo",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); stipend during internship"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer); stipend during internship"
   },
   {
    "id": "2027-applied-materials",
@@ -1789,7 +1789,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "2mo",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); stipend during internship"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer); stipend during internship"
   },
   {
    "id": "2027-texas-instruments",
@@ -1815,7 +1815,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "2mo",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); INTERNSHIP selection only, no full-time package posted"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer); INTERNSHIP selection only, no full-time package posted"
   },
   {
    "id": "2027-toyota-industries-engine-india-tiei",
@@ -1848,7 +1848,7 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "3mo",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); 7 students total, per-role split NOT published"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer); 7 students total, per-role split NOT published"
   },
   {
    "id": "2027-lam-research",
@@ -1884,11 +1884,11 @@
    ],
    "status": "reported",
    "linkedin_posted_relative": "3mo",
-   "notes": "Placement Update 2027 Batch poster, reshared by Chandrashekhar Kerure; posted by Anusha Kodolli (Deputy Placement Officer); 4 students total, per-role split NOT published"
+   "notes": "Placement Update 2027 Batch poster, reshared by Dr. Arvind Deshpande; posted by Kavita Hegde (Deputy Placement Officer); 4 students total, per-role split NOT published"
   }
  ],
  "known_conflicts": [
-  "Infosys 2027: an earlier Kerure post says 14 students (HackwithInfy). Screenshots show 23 + 20 + 143 in separate role posts. The 14 may be a subset of the 43; it is NOT seeded.",
+  "Infosys 2027: an earlier placement officer post says 14 students (HackwithInfy). Screenshots show 23 + 20 + 143 in separate role posts. The 14 may be a subset of the 43; it is NOT seeded.",
   "Count conflicts between official page and brochure are listed in each drive's notes.",
   "Brochure 2026 block is an undated 'on-going' snapshot."
  ],

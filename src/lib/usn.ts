@@ -1,5 +1,5 @@
 export const COLLEGE_MAIL_DOMAIN = 'kletech.ac.in';
-export const SYNTHETIC_MAIL_DOMAIN = 'example.edu';
+export const SYNTHETIC_MAIL_DOMAIN = 'demo.placify.local';
 
 export const USN_BRANCH_DEPARTMENT_MAP: Readonly<Record<string, string>> = {
   BCS: 'Computer Science & Engineering',
@@ -49,7 +49,7 @@ export interface ParsedStudentUsn {
 const BARE_USN_REGEX = /^01fe(\d{2})([a-z]{2,4})(\d{3})$/i;
 const COLLEGE_USN_EMAIL_REGEX = /^01fe(\d{2})([a-z]{2,4})(\d{3})@kletech\.ac\.in$/i;
 const BARE_SYN_USN_REGEX = /^syn(\d{2})([a-z]{3})(\d{3,4})$/i;
-const SYNTHETIC_USN_EMAIL_REGEX = /^syn(\d{2})([a-z]{3})(\d{3,4})@example\.edu$/i;
+const SYNTHETIC_USN_EMAIL_REGEX = /^syn(\d{2})([a-z]{3})(\d{3,4})@demo\.placify\.local$/i;
 
 export function parseStudentUsn(rawValue: string): ParsedStudentUsn | null {
   const trimmed = rawValue.trim();
